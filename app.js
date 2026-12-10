@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.4";
+const VERSIONE = "1.5";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -356,7 +356,7 @@ function scrHome() {
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Ciao${nome ? " " + esc(nome) : ""}! 👋</h2><div class="sub" style="margin:2px 0 0">Comitato Lavagnola &amp; limitrofi</div></div></div>
     ${SPER ? `<div class="sper" role="note">${ic("info")}<span><b>App sperimentale</b> · per le prove della segnalazione delle criticità durante gli eventi di allerta</span></div><div id="evt-home">${eventoHomeHtml()}</div>` : ""}
-    <a class="strip" id="strip" href="#allerta" hidden></a>
+    <a class="strip lv-nd" id="strip" href="#allerta">${ic("meteo")}<span style="flex:1"><b>ALLERTA METEO · ZONA B</b><span>Lettura in corso…</span></span>${ic("next")}</a>
     ${standalone() ? "" : `<div id="inst-home">${boxInstalla()}</div>`}
     <section class="sec"><div class="lbl">Cosa vuoi fare?</div><div class="grid">
       ${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}
@@ -804,58 +804,141 @@ function scrAvvisi() {
   carica(true);
   // allerta in corso (dati AllertaLiguria già usati dalla striscia della Home)
   allertaDati().then(d => { const lv = (d.zone.B || {}).livello, b = $("#avv-al"); if (!b || !lv || lv === "verde") return;
-    b.innerHTML = `<a class="avv al" href="#allerta"><span class="ic" style="background:#fdf1e3;color:#ea580c">${ic("meteo")}</span><div><small style="color:#ea580c">ALLERTA METEO · ZONA B</small><b>Allerta ${esc(AGG[lv] || lv)}</b><p>Livelli, Letimbro e pioggia nella sezione Allerta. Fa fede AllertaLiguria.</p></div></a>`; }).catch(() => { });
+    b.innerHTML = `<a class="avv al" href="#allerta"><span class="ic" style="background:#fdf1e3;color:#ea580c">${ic("meteo")}</span><div><small style="color:#ea580c">ALLERTA METEO · ZONA B</small><b>${esc(riassunto(d.zone.B).titolo)}</b><p>${esc([riassunto(d.zone.B).periodo, d.emissione ? "messaggio del " + emIt(d.emissione) : ""].filter(Boolean).join(" · "))}. Livelli, Letimbro e pioggia nella sezione Allerta. Fa fede AllertaLiguria.</p></div></a>`; }).catch(() => { });
 }
-/* ---------------- allerta: ARPAL (zona B), Letimbro a Santuario, pioggia OMIRL ---------------- */
+/* ---------------- allerta: ARPAL (zona B), Letimbro a Santuario, pioggia OMIRL ----------------
+   2.8.1: l'allerta si legge prima dall'archivio del Comitato (?meteo=1: lettura unica ogni 5 minuti, ultimo dato buono se la
+   pagina regionale non risponde); se l'archivio non risponde si legge la pagina regionale con il vecchio collegamento.
+   Oggi e domani vengono dalle tabelle ora per ora del messaggio regionale. Ogni richiesta ha un tempo massimo; i dati
+   del torrente e dei pluviometri più vecchi di 60 minuti sono segnalati come fermi. Tutto si aggiorna da solo ogni 10 minuti. */
 const AL = { proxy: CFG.allertaProxy || "", fiumi: CFG.fiumiApi || "https://fiumi-liguria.matteo156.workers.dev/api", fonte: "https://allertaliguria.regione.liguria.it/" };
-const ZN = { A: ["Ponente", "Imperiese e ponente savonese"], B: ["Savona-Genova", "Savonese e riviera centro (Savona, Varazze, Genova)"], C: ["Levante", "Levante e Spezzino"], D: ["Val Bormida", "Entroterra di ponente e Val Bormida"], E: ["Entroterra E", "Entroterra di levante"] };
+const ZN = { A: ["Ponente", "Imperiese e ponente savonese"], B: ["Savona-Genova", "Savonese e riviera centro (Savona, Varazze, Genova)"], C: ["Levante", "Levante e Spezzino"], D: ["Val Bormida", "Entroterra di ponente e Val Bormida"], E: ["Entroterra levante", "Entroterra di levante"] };
 const LIV = { V: "verde", G: "giallo", A: "arancione", R: "rosso" }, PESO = { none: 0, verde: 1, giallo: 2, arancione: 3, rosso: 4 }, AGG = { verde: "verde", giallo: "gialla", arancione: "arancione", rosso: "rossa" };
-let cacheAl = null, cacheAlT = 0;
-async function allertaDati() {
-  if (cacheAl && Date.now() - cacheAlT < 10 * 60000) return cacheAl;
+const FERMO_MIN = 60, AGG_MIN = 10;
+let cacheAl = null, cacheAlT = 0, cacheAlErr = null;
+const hm = (d) => { try { return new Date(d).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+const durata = (ms) => { const m = Math.round(ms / 60000); return m < 90 ? m + " min" : Math.round(m / 60) + " h"; };
+function fT(url, ms, opt) { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms || 15000); return fetch(url, Object.assign({ cache: "no-store", signal: ctl.signal }, opt || {})).finally(() => clearTimeout(to)); }
+function oreDa(s) { return String(s || "").split("").slice(0, 24).map(c => LIV[c] || null); }
+/* riassunto dall'archivio → stessa forma usata dalla pagina */
+function normMeteo(j) {
+  const d = { zone: {}, msg: null, docs: j.docs || {}, emissione: j.emissione || "", letto: j.letto || null, vecchio: !!j.vecchio, via: "archivio" };
+  Object.keys(j.zone || {}).forEach(z => { const o = j.zone[z] || {}; const giorni = (o.giorni || []).map(g => ({ data: g.data, ore: oreDa(g.ore), max: LIV[g.max] || null }));
+    d.zone[z] = { livello: LIV[o.livello] || null, testo: o.testo || "", fenomeni: o.fenomeni || [], giorni, ore: giorni[0] ? giorni[0].ore : null }; });
+  const m = j.messaggio || {}; d.msg = [m.titolo, (m.righe || []).filter(r => !/^Messaggio del/i.test(r))[0]].filter(Boolean).join(" · ") || null;
+  return d;
+}
+async function meteoArchivio() {
+  if (GSR()) return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).meteoPortale());
+  if (!API) throw new Error("archivio");
+  return fT(API + (API.includes("?") ? "&" : "?") + "meteo=1&t=" + Date.now(), 20000).then(r => r.json());
+}
+/* lettura diretta della pagina regionale (riserva) */
+async function meteoDiretto() {
   if (!AL.proxy) throw new Error("proxy");
-  const html = await fetch(AL.proxy + (AL.proxy.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
+  const html = await fT(AL.proxy + (AL.proxy.includes("?") ? "&" : "?") + "t=" + Date.now(), 20000).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
   if (html.indexOf("al-accordion-zone-elem-") === -1) throw new Error("contenuto");
-  const doc = new DOMParser().parseFromString(html, "text/html"), d = { zone: {}, msg: null, docs: {} };
+  const doc = new DOMParser().parseFromString(html, "text/html"), d = { zone: {}, msg: null, docs: {}, emissione: "", letto: new Date().toISOString(), vecchio: false, via: "diretta" };
   const m = html.match(/img\/mappe\/([VGAR])_([VGAR])_([VGAR])_([VGAR])_([VGAR])\.png/);
   if (m) ["A", "B", "C", "D", "E"].forEach((z, i) => d.zone[z] = { livello: LIV[m[i + 1]] });
   let re = /img\/mappe\/AREA_([A-E])_([VGAR])\.png/g, x; while ((x = re.exec(html))) { d.zone[x[1]] = d.zone[x[1]] || {}; if (!d.zone[x[1]].livello) d.zone[x[1]].livello = LIV[x[2]]; }
+  const tab = (id) => { const pan = doc.getElementById(id); if (!pan) return null; const ore = new Array(24).fill(null); let n = 0;
+    pan.querySelectorAll("table.tableCrit tbody tr").forEach(tr => { const c = tr.querySelectorAll("td"); for (let i = 1; i < c.length && i <= 24; i++) { const k = (c[i].className.match(/allerta(VERDE|GIALLA|ARANCIONE|ROSSA)/) || [])[1]; if (!k) continue; n++; const l = { VERDE: "verde", GIALLA: "giallo", ARANCIONE: "arancione", ROSSA: "rosso" }[k]; if (!ore[i - 1] || PESO[l] > PESO[ore[i - 1]]) ore[i - 1] = l; } });
+    return n ? ore : null; };
   ["A", "B", "C", "D", "E"].forEach(z => {
-    d.zone[z] = d.zone[z] || {};
-    const pan = doc.getElementById("panelIdroDayOne-" + z);
-    if (pan) { const ore = new Array(24).fill(null); pan.querySelectorAll("table.tableCrit tbody tr").forEach(tr => { const c = tr.querySelectorAll("td"); for (let i = 1; i < c.length && i <= 24; i++) { const k = (c[i].className.match(/allerta(VERDE|GIALLA|ARANCIONE|ROSSA)/) || [])[1]; if (!k) continue; const l = { VERDE: "verde", GIALLA: "giallo", ARANCIONE: "arancione", ROSSA: "rosso" }[k]; if (!ore[i - 1] || PESO[l] > PESO[ore[i - 1]]) ore[i - 1] = l; } }); if (ore.some(Boolean)) d.zone[z].ore = ore; }
+    d.zone[z] = d.zone[z] || {}; d.zone[z].giorni = [];
+    [["IdroDayOne", "NivoDayOne"], ["IdroDayTwo", "NivoDayTwo"]].forEach(([a, b]) => {
+      const oi = tab("panel" + a + "-" + z), on = tab("panel" + b + "-" + z); if (!oi && !on) return;
+      const ore = (oi || new Array(24).fill(null)).map((l, h) => on && on[h] && PESO[on[h]] > PESO[l || "none"] ? on[h] : l);
+      const t = doc.querySelector('a[href="#panel' + a + "-" + z + '"]'), max = ore.reduce((mx, l) => l && PESO[l] > PESO[mx || "none"] ? l : mx, null);
+      d.zone[z].giorni.push({ data: t ? t.textContent.trim() : "", ore, max });
+    });
+    d.zone[z].ore = d.zone[z].giorni[0] ? d.zone[z].giorni[0].ore : null;
     const mk = "<!-- Rischi meteo zona " + z + " -->", fen = []; let da = 0, i;
     while ((i = html.indexOf(mk, da)) !== -1) { const s = html.indexOf("<!-- Rischi meteo zona", i + mk.length), b = html.substring(i, s === -1 ? i + 3000 : s); const r2 = /spunta\.png"[^>]*alt="([^"]+)"/g; let y; while ((y = r2.exec(b))) if (!fen.includes(y[1])) fen.push(y[1]); da = i + mk.length; }
     d.zone[z].fenomeni = fen;
   });
-  const bar = doc.querySelector('[class*="al-msgbar-"]'); if (bar) { const h1 = bar.querySelector("h1"), h2 = bar.querySelectorAll("h2"); d.msg = [h1 && h1.textContent, h2[1] && h2[1].textContent].filter(Boolean).map(s => s.replace(/\s+/g, " ").trim()).join(" · "); }
+  const bar = doc.querySelector('[class*="al-msgbar-"]'); if (bar) { const h1 = bar.querySelector("h1"), h2 = [...bar.querySelectorAll("h2")].map(h => h.textContent.replace(/\s+/g, " ").trim());
+    d.msg = [h1 && h1.textContent.replace(/\s+/g, " ").trim(), h2.filter(r => !/^Messaggio del/i.test(r))[0]].filter(Boolean).join(" · ");
+    const mm = h2.join(" ").match(/(\d{2}\/\d{2}\/\d{4})\s+ore\s+(\d{1,2}:\d{2})/); if (mm) d.emissione = mm[1] + " " + mm[2]; }
   const pa = html.match(/docs\/protciv_\d+\.pdf/), pv = html.match(/docs\/vigilanza_\d+\.pdf/); if (pa) d.docs.allerta = AL.fonte + pa[0]; if (pv) d.docs.vigilanza = AL.fonte + pv[0];
-  cacheAl = d; cacheAlT = Date.now(); return d;
+  return d;
 }
+async function allertaDati(forza) {
+  if (!forza && cacheAl && Date.now() - cacheAlT < AGG_MIN * 60000) return cacheAl;
+  let d = null, err = null;
+  try { const j = await meteoArchivio(); if (j && j.zone && Object.values(j.zone).some(z => z && z.livello)) d = normMeteo(j); else err = new Error((j && j.errore) || "archivio"); } catch (e) { err = e; }
+  if (!d || d.vecchio) { try { d = await meteoDiretto(); } catch (e) { if (!d) { cacheAlErr = e; throw err || e; } } }
+  cacheAl = d; cacheAlT = Date.now(); cacheAlErr = null; return d;
+}
+/* data «10/12/2026» → oggi / domani / il 12/12 */
+function quandoDa(data) {
+  const m = String(data || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) return "";
+  const g = new Date(+m[3], +m[2] - 1, +m[1]), t = new Date(); t.setHours(0, 0, 0, 0);
+  const n = Math.round((g - t) / 864e5); return n === 0 ? "oggi" : n === 1 ? "domani" : n < 0 ? "" : "il " + m[1].padStart(2, "0") + "/" + m[2].padStart(2, "0");
+}
+/* allerta di una zona: livello, quando e fascia oraria */
+function riassunto(info) {
+  info = info || {}; const lv = info.livello || null;
+  if (!lv) return { lv: "none", titolo: "Livello non disponibile", periodo: "" };
+  if (lv === "verde") return { lv, titolo: "Nessuna allerta", periodo: "" };
+  for (const g of info.giorni || []) {
+    if (!g.max || PESO[g.max] <= PESO.verde) continue;
+    const q = quandoDa(g.data); if (q === "") continue;
+    const ix = g.ore.map((l, h) => l && PESO[l] > PESO.verde ? h : -1).filter(h => h >= 0), da = ix[0], a = ix[ix.length - 1];
+    const fascia = da === 0 && a === 23 ? "tutto il giorno" : "dalle " + String(da).padStart(2, "0") + ":00 alle " + String(a).padStart(2, "0") + ":59";
+    return { lv: g.max, quando: q, titolo: "Allerta " + AGG[g.max] + " " + q, periodo: fascia };
+  }
+  return { lv, titolo: "Allerta " + AGG[lv], periodo: "" };
+}
+const emIt = (s) => { const m = String(s || "").match(/(\d{2})\/(\d{2})\/\d{4}\s+(\d{1,2}:\d{2})/); return m ? m[1] + "/" + m[2] + " ore " + m[3] : ""; };
 async function fiumeDati() {
-  const [a, h] = await Promise.all([fetch(AL.fiumi + "/latest?b=centa").then(r => r.json()), fetch(AL.fiumi + "/history?b=centa&c=1&hours=168").then(r => r.json())]);
+  const [a, h] = await Promise.all([fT(AL.fiumi + "/latest?b=centa", 15000).then(r => r.json()), fT(AL.fiumi + "/history?b=centa&c=1&hours=168", 15000).then(r => r.json())]);
   const st2 = (a.stations || []).find(s => s.id === "SANTU") || null;
   const hist = (((h.s || {}).SANTU) || []).filter(p => p[1] != null).map(p => [new Date(p[0]), p[1]]);
-  return { st: st2, hist };
+  return { st: st2, hist, t: Date.now() };
 }
-async function pioggiaDati() { const j = await fetch(AL.fiumi + "/rain?b=centa&hours=1").then(r => r.json()); const g = j.gauges || j || []; return ["SANTU", "LAVAG", "INASV", "CCADB"].map(id => g.find(x => x.id === id)).filter(Boolean); }
+async function pioggiaDati() { const j = await fT(AL.fiumi + "/rain?b=centa&hours=1", 15000).then(r => r.json()); const g = j.gauges || j || []; return ["SANTU", "LAVAG", "INASV", "CCADB"].map(id => g.find(x => x.id === id)).filter(Boolean); }
 const nf = (v, d = 2) => v == null ? "–" : v.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d });
+const eta = (ts) => ts ? Date.now() - Date.parse(ts) : Infinity;
+/* riga del Letimbro: livello, posizione rispetto alle soglie idrometriche, ora del dato o «dato fermo» */
+function rigaFiume(s) {
+  if (!s || s.level == null) return { t: "Letimbro: dato non disponibile", fermo: true };
+  const e = eta(s.ts);
+  if (e > FERMO_MIN * 60000) return { t: "Letimbro: dato fermo da " + durata(e) + " (ultimo alle " + hm(s.ts) + ")", fermo: true };
+  const pos = s.level >= s.liv2 ? "sopra la 2ª soglia" : s.level >= s.liv1 ? "sopra la 1ª soglia" : "sotto la 1ª soglia";
+  return { t: "Letimbro a Santuario " + nf(s.level) + " m · " + pos + " · ore " + hm(s.ts), fermo: false };
+}
 
+/* striscia della Home: sempre presente */
 async function striscia() {
   const s = $("#strip"); if (!s) return;
-  try {
-    const d = await allertaDati(), lv = (d.zone.B || {}).livello; if (!lv || !$("#strip")) return;
-    let liv = ""; try { const f = await fiumeDati(); if (f.st) liv = " · Letimbro a Santuario " + nf(f.st.level) + " m"; } catch (e) { }
-    s.className = "strip lv-" + lv;
-    s.innerHTML = `${ic("meteo")}<span style="flex:1"><b>${lv === "verde" ? "NESSUNA ALLERTA" : "ALLERTA " + AGG[lv].toUpperCase()} · ZONA B</b><span>${lv === "verde" ? "Nessuna allerta in corso" : "Consulta livelli e indicazioni"}${esc(liv)}</span></span>${ic("next")}`;
-    s.hidden = false;
-  } catch (e) { }
+  let d = null; try { d = await allertaDati(); } catch (e) { }
+  let f = null; try { f = (await fT(AL.fiumi + "/latest?b=centa", 15000).then(r => r.json())).stations.find(x => x.id === "SANTU"); } catch (e) { }
+  if (!$("#strip")) return;
+  const rf = rigaFiume(f), info = d && d.zone.B;
+  let cls, h, sub;
+  if (!d || !info || !info.livello) {
+    cls = "lv-nd"; h = "ALLERTA: DATO NON DISPONIBILE";
+    sub = (cacheAlT ? "Ultima lettura riuscita alle " + hm(cacheAlT) + " · " : "") + "tocca per aprire la pagina Allerta";
+  } else {
+    const r = riassunto(info);
+    cls = "lv-" + r.lv + (r.quando && r.quando !== "oggi" ? " poi" : "");
+    h = (r.lv === "verde" ? "NESSUNA ALLERTA" : r.titolo.toUpperCase()) + " · ZONA B";
+    const fen = (info.fenomeni || [])[0];
+    sub = r.lv === "verde" ? (d.emissione ? "Messaggio del " + emIt(d.emissione) + " · fa fede AllertaLiguria" : "Fa fede AllertaLiguria")
+      : [fen, r.periodo, d.emissione ? "messaggio delle " + (d.emissione.split(" ")[1] || "") : ""].filter(Boolean).join(" · ");
+    if (d.vecchio) { cls += " vecchio"; sub = "Dato regionale non aggiornato (letto alle " + hm(d.letto) + ") · " + sub; }
+  }
+  s.className = "strip " + cls;
+  s.innerHTML = `${ic("meteo")}<span style="flex:1"><b>${esc(h)}</b><span>${esc(sub)}</span><span class="fi${rf.fermo ? " fermo" : ""}">${esc(rf.t)}</span></span>${ic("next")}`;
+  s.hidden = false;
 }
 
-let zonaSel = "B", oreFiume = 48, chiavePioggia = "h1";
+let zonaSel = "B", giornoSel = -1, oreFiume = 48, chiavePioggia = "h1";
 function scrAllerta() {
   app.innerHTML = `<main class="scr"><div class="cnt" style="gap:16px">
-    <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Allerta meteo</h2><div class="sub" style="margin:2px 0 0">Zona B · Savona e riviera centro</div></div><button type="button" class="ib" id="agg" aria-label="Aggiorna">${ic("refresh")}</button></div>
+    <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Allerta meteo</h2><div class="sub" style="margin:2px 0 0">Zona B · Savona e riviera centro · si aggiorna ogni ${AGG_MIN} minuti</div></div><button type="button" class="ib" id="agg" aria-label="Aggiorna">${ic("refresh")}</button></div>
     <div class="note d">${ic("tel")}<span><b>Pericolo immediato? Chiama il 112.</b> Questa pagina riassume dati pubblici e non è un servizio di allerta: fanno fede AllertaLiguria e la Protezione Civile.</span></div>
     <section class="card" id="c-al"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="kick">Protezione Civile · ARPAL Liguria</span><span class="hint" id="al-ts">caricamento…</span></div><div id="al-b"></div></section>
     <section class="card" id="c-fi"><span class="kick">Torrente Letimbro</span><b style="font-size:18px">Letimbro a Santuario di Savona</b><div id="fi-b"><span class="hint">Caricamento dati…</span></div></section>
@@ -868,27 +951,35 @@ function scrAllerta() {
       <p class="hint" style="margin:0">Il Comitato non dà indicazioni sulla percorribilità delle strade né sulla sicurezza dei luoghi.</p></section>
     <a class="btn s" href="tel:112">${ic("tel")} Chiama il 112</a>
   </div>${nav("#allerta")}</main>`;
-  $("#agg").onclick = () => { cacheAl = null; caricaAllerta(); };
+  $("#agg").onclick = () => { fiume = null; pioggia = null; caricaAllerta(true); };
   caricaAllerta();
 }
-async function caricaAllerta() {
+async function caricaAllerta(forza) {
   const b = $("#al-b");
   try {
-    const d = await allertaDati(); if (!$("#al-b")) return;
-    const z = zonaSel, info = d.zone[z] || {}, lv = info.livello || "none";
-    $("#al-ts").textContent = "aggiornato alle " + new Date(cacheAlT).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-    const now = new Date().getHours();
+    const d = await allertaDati(forza); if (!$("#al-b")) return;
+    const z = zonaSel, info = d.zone[z] || {}, r = riassunto(info), lv = r.lv;
+    const ts = $("#al-ts"); ts.textContent = (d.vecchio ? "dato non aggiornato · letto alle " + hm(d.letto) : "letto alle " + hm(d.letto || cacheAlT)); ts.classList.toggle("vecchio", !!d.vecchio);
+    const gg = info.giorni || [];
+    if (giornoSel < 0 || giornoSel >= gg.length) { const i = gg.findIndex(g => g.max && PESO[g.max] > PESO.verde && quandoDa(g.data) !== ""); giornoSel = i >= 0 ? i : 0; }
+    const g = gg[giornoSel], now = new Date().getHours(), oggiSel = g && quandoDa(g.data) === "oggi";
+    const lab = (x) => { const q = quandoDa(x.data), dm = String(x.data || "").slice(0, 5); return (q === "oggi" ? "Oggi" : q === "domani" ? "Domani" : "Giorno") + (dm ? " · " + dm : ""); };
     b.innerHTML = `<div style="display:grid;gap:12px">
-      <a class="alb lv-${lv}" href="${(d.docs.allerta && lv !== "verde") ? d.docs.allerta : AL.fonte}" target="_blank" rel="noopener"><div style="flex:1"><div class="z">ZONA ${z} · ${esc(ZN[z][0].toUpperCase())}</div><div class="l">${lv === "verde" ? "Nessuna allerta" : lv === "none" ? "Livello non disponibile" : "Allerta " + AGG[lv]}</div><div class="m">${esc([d.msg, ZN[z][1]].filter(Boolean).join(" · "))}</div></div>${lv !== "none" ? `<span class="bd">${AGG[lv] || ""}</span>` : ""}</a>
+      <a class="alb lv-${lv}" href="${(d.docs.allerta && lv !== "verde") ? d.docs.allerta : AL.fonte}" target="_blank" rel="noopener"><div style="flex:1"><div class="z">ZONA ${z} · ${esc(ZN[z][0].toUpperCase())}</div><div class="l">${esc(lv === "verde" ? "Nessuna allerta" : lv === "none" ? "Livello non disponibile" : "Allerta " + AGG[lv])}</div><div class="m">${esc([r.quando ? ((info.fenomeni || [])[0] ? info.fenomeni[0] + " · " : "") + r.quando + " " + r.periodo : d.msg, ZN[z][1]].filter(Boolean).join(" · "))}</div></div>${lv !== "none" ? `<span class="bd">${AGG[lv] || ""}</span>` : ""}</a>
+      ${d.emissione ? `<b class="al-em">Messaggio del ${esc(d.emissione.replace(" ", " ore "))} · Regione Liguria</b>` : ""}
+      ${d.vecchio ? `<div class="note w">${ic("info")}<span>Il sito regionale non ha risposto all'ultima lettura: il riepilogo è quello letto alle ${esc(hm(d.letto))}. <a href="${AL.fonte}" target="_blank" rel="noopener">Controlla AllertaLiguria</a>.</span></div>` : ""}
       ${(info.fenomeni || []).length ? `<div><div class="kick" style="margin-bottom:8px">Fenomeni previsti</div><div class="chips">${info.fenomeni.map(f => `<span class="chip" style="cursor:default">${esc(f)}</span>`).join("")}</div></div>` : ""}
-      ${info.ore ? `<div style="background:var(--bg);border-radius:12px;padding:12px;display:grid;gap:6px"><b style="font-size:12px">Criticità idrologica oggi — zona ${z}</b><div class="ore">${info.ore.map((l, i) => `<i class="${l ? "lv-" + l : ""}${i === now ? " adesso" : ""}"></i>`).join("")}</div><div class="scala"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>` : ""}
+      ${g ? `<div style="background:var(--bg);border-radius:12px;padding:12px;display:grid;gap:8px">
+        ${gg.length > 1 ? `<div class="tabs" role="group" aria-label="Giorno">${gg.map((x, i) => `<button type="button" class="chip" data-g="${i}" aria-pressed="${i === giornoSel}">${esc(lab(x))}</button>`).join("")}</div>` : ""}
+        <b style="font-size:12px">Criticità idrologica ${esc(lab(g).toLowerCase())} — zona ${z}</b><div class="ore">${g.ore.map((l, i) => `<i class="${l ? "lv-" + l : ""}${oggiSel && i === now ? " adesso" : ""}"></i>`).join("")}</div><div class="scala"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>` : ""}
       <div><div class="kick" style="margin-bottom:8px">Tutta la Liguria</div><div class="zone">${["A", "B", "C", "D", "E"].map(k => `<button type="button" data-z="${k}" aria-current="${k === z}"><span class="pt lv-${(d.zone[k] || {}).livello || "none"}"></span><b>${k}</b><small>${esc(ZN[k][0])}</small></button>`).join("")}</div></div>
       <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;font-weight:600"><a href="${AL.fonte}" target="_blank" rel="noopener">Sito ufficiale AllertaLiguria</a>${d.docs.allerta ? `<a href="${d.docs.allerta}" target="_blank" rel="noopener">Messaggio di allerta (PDF)</a>` : ""}${d.docs.vigilanza ? `<a href="${d.docs.vigilanza}" target="_blank" rel="noopener">Bollettino di vigilanza (PDF)</a>` : ""}</div>
       <p class="hint" style="margin:0">Riepilogo non ufficiale: fa fede il sito regionale.</p></div>`;
-    $$("[data-z]", b).forEach(x => x.onclick = () => { zonaSel = x.dataset.z; caricaAllerta(); });
+    $$("[data-z]", b).forEach(x => x.onclick = () => { zonaSel = x.dataset.z; giornoSel = -1; caricaAllerta(); });
+    $$("[data-g]", b).forEach(x => x.onclick = () => { giornoSel = +x.dataset.g; caricaAllerta(); });
   } catch (e) {
     if (!b) return; $("#al-ts").textContent = "dati non disponibili";
-    b.innerHTML = `<div class="note w">${ic("info")}<span>Non riesco a leggere i dati in questo momento. <a href="${AL.fonte}" target="_blank" rel="noopener">Apri il sito ufficiale AllertaLiguria</a>.</span></div>`;
+    b.innerHTML = `<div class="note w">${ic("info")}<span>Non riesco a leggere l'allerta in questo momento${cacheAlT ? " (ultima lettura riuscita alle " + esc(hm(cacheAlT)) + ")" : ""}. <a href="${AL.fonte}" target="_blank" rel="noopener">Apri il sito ufficiale AllertaLiguria</a>.</span></div>`;
   }
   caricaFiume(); caricaPioggia();
 }
@@ -896,13 +987,14 @@ let fiume = null;
 async function caricaFiume() {
   const b = $("#fi-b"); if (!b) return;
   try { fiume = fiume || await fiumeDati(); } catch (e) { b.innerHTML = `<span class="hint">Dati non disponibili al momento.</span>`; return; }
+  if (!$("#fi-b")) return;
   const s = fiume.st; if (!s) { b.innerHTML = `<span class="hint">Stazione non trovata.</span>`; return; }
-  const o = s.liv1, r = s.liv2, lv = s.level, dd = s.dh1;
-  const stato = lv >= r ? [`Sopra la soglia rossa (${nf(r)} m)`, "var(--r)"] : lv >= o ? [`Sopra la soglia arancione: mancano ${nf(r - lv)} m alla rossa`, "#7A5900"] : [`Sotto soglia: mancano ${nf(o - lv)} m alla soglia arancione`, "var(--success)"];
-  b.innerHTML = `<div style="display:grid;gap:8px"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="lvl">${nf(lv)} m</span><span class="hint">${dd == null ? "" : (dd > 0 ? "↑ " : dd < 0 ? "↓ " : "") + nf(Math.abs(dd)) + " m nell'ultima ora"}</span></div>
-    <b style="color:${stato[1]};font-size:14px">${esc(stato[0])}</b><span class="hint" id="fi-pk"></span>
+  const o = s.liv1, r = s.liv2, lv = s.level, dd = s.dh1, e = eta(s.ts), fermo = e > FERMO_MIN * 60000;
+  const stato = fermo ? [`Dato fermo da ${durata(e)}: il sensore non trasmette`, "var(--muted)"] : lv >= r ? [`Sopra la 2ª soglia idrometrica (${nf(r)} m)`, "#4C338C"] : lv >= o ? [`Sopra la 1ª soglia idrometrica: mancano ${nf(r - lv)} m alla 2ª`, "#4C338C"] : [`Sotto la 1ª soglia idrometrica: mancano ${nf(o - lv)} m`, "var(--success)"];
+  b.innerHTML = `<div style="display:grid;gap:8px"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="lvl${fermo ? " fermo" : ""}">${nf(lv)} m</span><span class="hint">${dd == null || fermo ? "" : (dd > 0 ? "↑ " : dd < 0 ? "↓ " : "") + nf(Math.abs(dd)) + " m nell'ultima ora"}</span></div>
+    <b style="color:${stato[1]};font-size:14px">${esc(stato[0])} · dato delle ${esc(hm(s.ts))}</b><span class="hint" id="fi-pk"></span>
     <div class="tabs w" role="group" aria-label="Periodo">${[[6, "6 ore"], [24, "24 ore"], [48, "48 ore"], [168, "7 giorni"]].map(([h, l]) => `<button type="button" class="chip" data-h="${h}" aria-pressed="${h === oreFiume}">${l}</button>`).join("")}</div>
-    <div class="chart" id="fi-ch"></div><span class="hint">Livello in metri sullo zero idrometrico. Dati OMIRL – Regione Liguria, non validati. Ultimo dato: ${esc(new Date(s.ts).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}.</span></div>`;
+    <div class="chart" id="fi-ch"></div><span class="hint">Livello in metri sullo zero idrometrico; le soglie idrometriche sono quelle della stazione OMIRL e non sono i colori dell'allerta. Dati OMIRL – Regione Liguria, non validati. Ultimo dato: ${esc(new Date(s.ts).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}.</span></div>`;
   $$("[data-h]", b).forEach(x => x.onclick = () => { oreFiume = +x.dataset.h; caricaFiume(); });
   grafico();
 }
@@ -920,7 +1012,7 @@ function grafico() {
   const nt = oreFiume <= 48 ? 4 : 7;
   for (let i = 0; i <= nt; i++) { const t = start + (end - start) * i / nt, d = new Date(t); g += `<text x="${x(t)}" y="${H - 6}" font-size="10" text-anchor="${i === 0 ? "start" : i === nt ? "end" : "middle"}" fill="#6B7280">${oreFiume > 48 ? d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric" }) : d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</text>`; }
   const th = (v, c, l) => v > mx ? "" : `<line x1="${L0}" x2="${W - R0}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${W - R0 - 2}" y="${y(v) - 4}" font-size="10" text-anchor="end" fill="${c}">${l} ${nf(v)} m</text>`;
-  g += th(o, "#F07D00", "soglia arancione") + th(r, "#D52B1E", "soglia rossa");
+  g += th(o, "#5A6B7A", "1ª soglia") + th(r, "#4C338C", "2ª soglia");
   const line = pts.map((p, i) => (i ? "L" : "M") + x(p[0].getTime()).toFixed(1) + " " + y(p[1]).toFixed(1)).join(" ");
   const last = pts[pts.length - 1];
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Livello del Letimbro a Santuario, ultime ${oreFiume} ore">${g}<path d="${line} L${x(last[0].getTime()).toFixed(1)} ${H - B0} L${x(pts[0][0].getTime()).toFixed(1)} ${H - B0} Z" fill="#CFE3EA" opacity=".7"/><path d="${line}" fill="none" stroke="#1B6E8C" stroke-width="2"/><circle cx="${x(last[0].getTime())}" cy="${y(last[1])}" r="4" fill="#1B6E8C"/></svg>`;
@@ -929,6 +1021,7 @@ let pioggia = null;
 async function caricaPioggia() {
   const b = $("#pi-b"); if (!b) return;
   try { pioggia = pioggia || await pioggiaDati(); } catch (e) { b.innerHTML = `<span class="hint">Dati non disponibili al momento.</span>`; return; }
+  if (!$("#pi-b")) return;
   if (!pioggia.length) { b.innerHTML = `<span class="hint">Dati non disponibili al momento.</span>`; return; }
   const K = [["d15", "15 min", "negli ultimi 15 minuti"], ["h1", "1 ora", "nell'ultima ora"], ["h3", "3 ore", "nelle ultime 3 ore"], ["h6", "6 ore", "nelle ultime 6 ore"], ["h12", "12 ore", "nelle ultime 12 ore"], ["h24", "24 ore", "nelle ultime 24 ore"], ["h36", "36 ore", "nelle ultime 36 ore"]];
   const k = chiavePioggia, lab = K.find(x => x[0] === k)[2], vals = pioggia.map(s => s[k] || 0), max = Math.max(...vals), top = pioggia[vals.indexOf(max)], scale = Math.max(max, k === "d15" ? 2 : k === "h1" ? 5 : 10);
@@ -936,9 +1029,19 @@ async function caricaPioggia() {
   b.innerHTML = `<div style="display:grid;gap:10px"><b style="font-size:14px">${max > 0 ? `Massimo ${lab}: ${nf(max, 1)} mm a ${esc(top.name)}.` : `Nessuna pioggia registrata ${lab}.`}</b>
     <div class="tabs r" role="group" aria-label="Periodo">${K.map(([kk, l]) => `<button type="button" class="chip" data-k="${kk}" aria-pressed="${kk === k}">${l}</button>`).join("")}</div>
     ${pioggia.map(s => `<div class="prow"><div class="t"><span><b style="font-size:14px">${esc(s.name)}</b><span class="hint" style="display:block">${esc(s.quota)} m s.l.m.</span></span><b>${nf(s[k], 1)} mm</b></div><div class="bar"><i style="width:${((s[k] || 0) / scale * 100).toFixed(1)}%"></i></div></div>`).join("")}
+    ${eta(ts) > FERMO_MIN * 60000 ? `<div class="note w">${ic("info")}<span>Dati della pioggia fermi da ${esc(durata(eta(ts)))}: i pluviometri non trasmettono.</span></div>` : ""}
     <span class="hint">Pioggia cumulata in millimetri${ts ? ", ultimo dato " + esc(new Date(ts).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : ""}. Dati OMIRL – Regione Liguria, non validati.</span></div>`;
   $$("[data-k]", b).forEach(x => x.onclick = () => { chiavePioggia = x.dataset.k; caricaPioggia(); });
 }
+
+/* aggiornamento automatico dell'allerta ogni 10 minuti, con l'app aperta in Home, Allerta o Avvisi */
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  const h = location.hash.replace("#", "").split("/")[0] || "home";
+  if (h === "home" && $("#strip")) { cacheAl = null; striscia(); }
+  else if (h === "allerta" && $("#al-b")) { fiume = null; pioggia = null; caricaAllerta(true); }
+}, AGG_MIN * 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cacheAlT && Date.now() - cacheAlT > AGG_MIN * 60000 && $("#strip")) striscia(); });
 
 /*CRIT-INIZIO*/
 /* ---------------- criticità sul territorio (2.6.0): solo durante un evento REALE aperto dal Comitato ----------------

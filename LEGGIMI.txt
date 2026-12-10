@@ -1,4 +1,4 @@
-APP CITTADINO SPERIMENTALE 1.4 – Comitato Lavagnola & limitrofi
+APP CITTADINO SPERIMENTALE 1.5 – Comitato Lavagnola & limitrofi
 
 Versione DI PROVA: stesse funzioni dell'App Cittadino più la segnalazione delle criticità sul territorio
 durante gli eventi di allerta aperti dal Comitato (modalità evento, riquadro rosso in Home).
