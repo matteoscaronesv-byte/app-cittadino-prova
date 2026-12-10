@@ -1,4 +1,4 @@
-/* Configurazione dell'App Cittadino.
+/* Configurazione dell'App Cittadino Sperimentale.
    archivio: indirizzo dell'app web Apps Script del Comitato (termina con /exec): unico collegamento con il Gestionale.
    sportelloAnnullati: date (AAAA-MM-GG) in cui lo sportello del secondo/ultimo martedì non si tiene. */
 window.PORTALE_API = "https://script.google.com/macros/s/AKfycbwVh8DxTuP7HZF0hray0nuaqCzDCMGMTV3EvprpsfEbysW8BiQ2q_zvDK1B8hVSssAJ-g/exec";

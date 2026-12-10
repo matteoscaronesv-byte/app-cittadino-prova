@@ -4,13 +4,17 @@
 "use strict";
 {
 const API = window.PORTALE_API || "";
-const PORT = !!window.PORTALE_MODE;                       // stessa app servita da Apps Script come Portale (layer 4 di Figma)
+const PORT = !!window.PORTALE_MODE;
+/* 1.4: due app dallo stesso codice. SPER è fissato alla costruzione (cittadini/build.py):
+   - App Cittadino (per tutti): SPER = false, il codice delle criticità e della modalità evento viene tolto dal file;
+   - App Cittadino Sperimentale: SPER = true, stesse funzioni più la segnalazione delle criticità durante gli eventi. */
+const SPER = true;                       // stessa app servita da Apps Script come Portale (layer 4 di Figma)
 const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.2";
-const LS = "ctcit_";
+const VERSIONE = "1.4";
+const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
   "Alta Valle Letimbro (San Bartolomeo del Bosco, Naso di Gatto)", "Cantagalletto e loc. Ciatti – Via Mageni", "Marmorassi",
@@ -61,8 +65,8 @@ function caricaStato() {
   const p = GSR() ? new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).statoPortale()) : API ? fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "stato" }) }).then(r => r.json()) : null;
   if (!p) return;
   return p.then(r => { if (r && r.ok) { const prima = JSON.stringify((STATO || {}).evento || null);
-    STATO = { informativa_versione: r.informativa_versione || 0, informativa: r.informativa || "", evento: r.evento || null, ic_versione: r.informativa_criticita_versione || 0, ic_testo: r.informativa_criticita || "", ic_bozza: !!r.informativa_criticita_bozza, t: Date.now() };
-    ls.set("stato", STATO); if (prima !== JSON.stringify(STATO.evento) && !PORT) aggiornaEvento(); } }).catch(() => { });
+    STATO = { informativa_versione: r.informativa_versione || 0, informativa: r.informativa || "", evento: SPER ? (r.evento || null) : null, ic_versione: r.informativa_criticita_versione || 0, ic_testo: r.informativa_criticita || "", ic_bozza: !!r.informativa_criticita_bozza, t: Date.now() };
+    ls.set("stato", STATO); if (SPER && prima !== JSON.stringify(STATO.evento) && !PORT) aggiornaEvento(); } }).catch(() => { });
 }
 function informativaCompleta() {
   const t = STATO && STATO.informativa;
@@ -232,8 +236,8 @@ function boxInstalla() {
   return `<section class="inst" aria-label="Installa l'app">
     <div class="hd"><span class="ic">${ic("install")}</span><div><b>Aggiungi l'app alla schermata Home</b><div class="hint">Gratis, senza App Store né Play Store. Si apre come un'app normale.</div></div></div>
     <div class="seg" role="group" aria-label="Il tuo telefono"><button type="button" data-os="ios" aria-pressed="${ios}">iPhone · Safari</button><button type="button" data-os="and" aria-pressed="${!ios}">Android · Chrome</button></div>
-    <ol class="steps" id="st-ios" ${ios ? "" : "hidden"}><li>Apri questa pagina con Safari (da iOS 16.4 va bene anche Chrome).</li><li>Tocca il pulsante Condividi ${ic("share")}: il quadrato con la freccia in su.</li><li>Scorri e scegli «Aggiungi alla schermata Home», poi tocca «Aggiungi».</li><li>L'icona «App Cittadino» compare sulla schermata Home: d'ora in poi apri l'app da lì.</li></ol>
-    <ol class="steps" id="st-and" ${ios ? "hidden" : ""}><li>Apri questa pagina con Chrome.</li><li>Tocca «Installa l'app» qui sotto, oppure il menu con i tre puntini in alto a destra.</li><li>Scegli «Aggiungi a schermata Home» e poi «Installa».</li><li>L'icona «App Cittadino» compare tra le app: d'ora in poi apri l'app da lì.</li></ol>
+    <ol class="steps" id="st-ios" ${ios ? "" : "hidden"}><li>Apri questa pagina con Safari (da iOS 16.4 va bene anche Chrome).</li><li>Tocca il pulsante Condividi ${ic("share")}: il quadrato con la freccia in su.</li><li>Scorri e scegli «Aggiungi alla schermata Home», poi tocca «Aggiungi».</li><li>L'icona «${SPER ? "Cittadino Prova" : "App Cittadino"}» compare sulla schermata Home: d'ora in poi apri l'app da lì.</li></ol>
+    <ol class="steps" id="st-and" ${ios ? "hidden" : ""}><li>Apri questa pagina con Chrome.</li><li>Tocca «Installa l'app» qui sotto, oppure il menu con i tre puntini in alto a destra.</li><li>Scegli «Aggiungi a schermata Home» e poi «Installa».</li><li>L'icona «${SPER ? "Cittadino Prova" : "App Cittadino"}» compare tra le app: d'ora in poi apri l'app da lì.</li></ol>
     <button type="button" class="btn s" id="inst-btn" ${deferredPrompt && !ios ? "" : "hidden"}>${ic("install")} Installa l'app</button>
     <div class="hint">${ic("info")} Il riquadro non compare più quando apri l'app dall'icona. L'app non contiene dati personali di altri: puoi eliminarla in qualsiasi momento.</div></section>`;
 }
@@ -351,7 +355,7 @@ function scrHome() {
   const nome = prof.ricorda && prof.nome ? String(prof.nome).split(" ")[0] : "";
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Ciao${nome ? " " + esc(nome) : ""}! 👋</h2><div class="sub" style="margin:2px 0 0">Comitato Lavagnola &amp; limitrofi</div></div></div>
-    <div id="evt-home">${eventoHomeHtml()}</div>
+    ${SPER ? `<div class="sper" role="note">${ic("info")}<span><b>App sperimentale</b> · per le prove della segnalazione delle criticità durante gli eventi di allerta</span></div><div id="evt-home">${eventoHomeHtml()}</div>` : ""}
     <a class="strip" id="strip" href="#allerta" hidden></a>
     ${standalone() ? "" : `<div id="inst-home">${boxInstalla()}</div>`}
     <section class="sec"><div class="lbl">Cosa vuoi fare?</div><div class="grid">
@@ -359,8 +363,8 @@ function scrHome() {
       <a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>
     </div></section>
     ${sportelloHtml()}
-    ${PORT || (STATO && STATO.evento) ? "" : `<section class="crt-off" aria-label="Criticità sul territorio"><span class="ic">${ic("emergenza")}</span><div><b>Criticità sul territorio</b><small>Il modulo si attiva solo quando il Comitato apre la modalità evento durante un'allerta. In caso di pericolo chiama subito il <a href="tel:112">112</a>.</small></div></section>`}
-    <p class="hint" style="text-align:center">App Cittadino ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
+    ${!SPER || PORT || (STATO && STATO.evento) ? "" : `<section class="crt-off" aria-label="Criticità sul territorio"><span class="ic">${ic("emergenza")}</span><div><b>Criticità sul territorio</b><small>Il modulo si attiva solo quando il Comitato apre la modalità evento durante un'allerta. In caso di pericolo chiama subito il <a href="tel:112">112</a>.</small></div></section>`}
+    <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
   const ih = $("#inst-home"); if (ih) legaInstalla(ih);
   striscia();
@@ -391,10 +395,12 @@ function campo(f) {
     case "info": return `<div class="note">${ic("info")}<span>${esc(f.text)} <a href="#" class="inf-link">Leggi l'informativa completa</a></span></div>`;
     case "note": return `<div class="note">${ic("info")}<span>${esc(f.text)}</span></div>`;
     case "geo": {
-      const p = v[id];
+      const pp = puntiGeo(v[id]);
       return `<div class="f" data-f="${id}"><div class="lb">${esc(f.label)}</div>
-        <button type="button" class="pos" id="geo-me">${ic("loc")}<span id="geo-txt">${p ? "Punto indicato: " + p.lat.toFixed(5) + ", " + p.lng.toFixed(5) : "Usa la mia posizione"}</span></button>
-        <div class="map" id="geo-map" ${window.L ? "" : "hidden"}></div><div class="hint">Puoi anche toccare la mappa per indicare il punto preciso.${p ? ' <a href="#" id="geo-del">Togli il punto</a>' : ""}</div></div>`;
+        <button type="button" class="pos" id="geo-me">${ic("loc")}<span id="geo-txt">${pp.length ? "Aggiungi la mia posizione" : "Usa la mia posizione"}</span></button>
+        <div class="map" id="geo-map" ${window.L ? "" : "hidden"}></div>
+        <div id="geo-list">${geoLista(pp)}</div>
+        <div class="hint">Tocca la mappa per indicare il punto. Se il problema riguarda più luoghi tocca di nuovo per aggiungere altri punti (fino a ${GEO_MAX}); tieni premuto e trascina un segnaposto per spostarlo.</div></div>`;
     }
     case "photos":
       return `<div class="f"><div class="lb">${esc(f.label)}</div><div class="ph" id="ph">${st.atts.map((a, i) => `<div class="t" style="background-image:url('${a.kind === "image" ? a.data : ""}')" title="${esc(a.name)}">${a.kind === "image" ? "" : `<span style="font-size:11px;padding:6px;display:block;color:#fff">${esc(a.name)}</span>`}<button type="button" data-delatt="${i}" aria-label="Togli ${esc(a.name)}">×</button></div>`).join("")}
@@ -410,7 +416,7 @@ function campo(f) {
         if (val) righe.push([x.label || x.id, String(val).slice(0, 90)]);
       });
       if (st.atts.length) righe.push(["Allegati", st.atts.length + (st.atts.length === 1 ? " file" : " file")]);
-      if (v.posizione) righe.push(["Posizione", "punto sulla mappa"]);
+      { const n = puntiGeo(v.posizione).length; if (n) righe.push(["Posizione", n === 1 ? "1 punto sulla mappa" : n + " punti sulla mappa"]); }
       return righe.length ? `<dl class="sum" aria-label="Riepilogo"><b>Riepilogo</b>${righe.map(([a, b]) => `<div><dt>${esc(a.replace(/\s*\(.*\)$/, ""))}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` : "";
     }
   }
@@ -479,7 +485,6 @@ function legaModulo(F) {
     if (st.step < F.steps.length - 1) { st.step++; salvaBozza(); go(`#modulo/${st.tipo}/${st.step}`); }
     else invia(F);
   };
-  const gd = $("#geo-del"); if (gd) gd.onclick = (e) => { e.preventDefault(); delete v.posizione; salvaBozza(); ridisegna(); };
 }
 function ridisegna() { const y = window.scrollY; scrModulo(st.tipo, st.step); window.scrollTo(0, y); }
 
@@ -533,23 +538,56 @@ async function aggiungiFile(files) {
   salvaBozza();
 }
 
-/* posizione: tocco sulla mappa o posizione del telefono (tessere Esri) */
+/* posizione: uno o più punti (2.7.1), con tocco sulla mappa o posizione del telefono (tessere Esri).
+   Valore: { lat, lng } (primo punto) e, se i punti sono 2 o più, punti: [{ lat, lng }, …]. */
+const GEO_MAX = 10;
+const pinIcon = (n) => L.divIcon({ className: "gpin-w", html: `<span class="gpin"><b>${n || ""}</b></span>`, iconSize: [40, 50], iconAnchor: [20, 48] });
+function puntiGeo(v) {
+  if (!v || typeof v !== "object") return [];
+  const l = Array.isArray(v.punti) && v.punti.length ? v.punti : [v];
+  return l.filter(p => p && isFinite(p.lat) && isFinite(p.lng) && p.lat !== "" && p.lng !== "").slice(0, GEO_MAX).map(p => ({ lat: +p.lat, lng: +p.lng }));
+}
+function geoLista(pp) {
+  if (!pp.length) return "";
+  return `<ol class="gl" aria-label="Punti indicati">${pp.map((p, i) => `<li><span class="gk">${i + 1}</span><span>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span><button type="button" class="gx" data-gdel="${i}" aria-label="Togli il punto ${i + 1}">Togli</button></li>`).join("")}</ol>`;
+}
 function geo() {
   const box = $("#geo-map"), btn = $("#geo-me"); if (!btn) return;
-  const set = (p, z) => { st.values.posizione = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) }; salvaBozza(); $("#geo-txt").textContent = "Punto indicato: " + st.values.posizione.lat.toFixed(5) + ", " + st.values.posizione.lng.toFixed(5); if (map) { mk ? mk.setLatLng(p) : (mk = L.marker(p).addTo(map)); if (z) map.setView(p, z); } };
-  let map = null, mk = null;
+  let map = null, layer = null;
+  const lista = () => puntiGeo(st.values.posizione);
+  const salva = (l) => { if (l.length) st.values.posizione = l.length > 1 ? { lat: l[0].lat, lng: l[0].lng, punti: l } : l[0]; else delete st.values.posizione; salvaBozza(); };
+  const disegna = (adatta) => {
+    const gl = $("#geo-list"), gt = $("#geo-txt"); if (!gl || !gt || !btn.isConnected) return;   // la pagina è già cambiata
+    const l = lista();
+    gl.innerHTML = geoLista(l);
+    gt.textContent = l.length ? (l.length >= GEO_MAX ? "Hai indicato " + GEO_MAX + " punti (massimo)" : "Aggiungi la mia posizione") : "Usa la mia posizione";
+    $$("#geo-list [data-gdel]").forEach(b => b.onclick = () => { const x = lista(); x.splice(+b.dataset.gdel, 1); salva(x); disegna(); });
+    if (!map) return;
+    layer.clearLayers();
+    l.forEach((p, i) => { const m = L.marker([p.lat, p.lng], { icon: pinIcon(l.length > 1 ? i + 1 : ""), draggable: true, keyboard: false }).addTo(layer);
+      m.on("dragend", () => { const ll = m.getLatLng(), x = lista(); x[i] = { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }; salva(x); disegna(); }); });
+    if (adatta && l.length > 1) map.fitBounds(L.latLngBounds(l.map(p => [p.lat, p.lng])).pad(0.3), { maxZoom: 17 });
+  };
+  const aggiungi = (p, z) => {
+    const l = lista(); if (l.length >= GEO_MAX) { toast("Puoi indicare al massimo " + GEO_MAX + " punti."); return; }
+    l.push({ lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) }); salva(l); disegna();
+    const f = btn.closest(".f"); if (f) f.classList.remove("err");
+    if (map && z) map.setView([p.lat, p.lng], z);
+  };
   if (box && window.L) {
-    const p = st.values.posizione;
-    map = L.map(box, { zoomControl: true, attributionControl: true }).setView(p ? [p.lat, p.lng] : [44.333, 8.44], p ? 17 : 13);
+    const l = lista();
+    map = L.map(box, { zoomControl: true, attributionControl: true }).setView(l.length ? [l[0].lat, l[0].lng] : [44.333, 8.44], l.length ? 17 : 13);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Mappa © Esri" }).addTo(map);
-    if (p) mk = L.marker([p.lat, p.lng]).addTo(map);
-    map.on("click", e => set(e.latlng));
-    setTimeout(() => map.invalidateSize(), 200);
-  }
+    layer = L.layerGroup().addTo(map);
+    map.on("click", e => aggiungi(e.latlng));
+    disegna(true);
+    setTimeout(() => { map.invalidateSize(); disegna(true); }, 200);
+  } else disegna();
   btn.onclick = () => {
     if (!("geolocation" in navigator)) { toast("Posizione non disponibile su questo telefono."); return; }
+    if (lista().length >= GEO_MAX) { toast("Puoi indicare al massimo " + GEO_MAX + " punti."); return; }
     $("#geo-txt").textContent = "Ricerca della posizione…";
-    navigator.geolocation.getCurrentPosition(pos => set({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 18),
+    navigator.geolocation.getCurrentPosition(pos => aggiungi({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 18),
       () => { $("#geo-txt").textContent = "Posizione non disponibile: tocca la mappa"; }, { enableHighAccuracy: true, timeout: 15000 });
   };
 }
@@ -902,6 +940,7 @@ async function caricaPioggia() {
   $$("[data-k]", b).forEach(x => x.onclick = () => { chiavePioggia = x.dataset.k; caricaPioggia(); });
 }
 
+/*CRIT-INIZIO*/
 /* ---------------- criticità sul territorio (2.6.0): solo durante un evento REALE aperto dal Comitato ----------------
    Figma 02b (home), 07 (modulo), 07b (registrata), 07c (non inviata). Non è un servizio di soccorso: con persone in pericolo
    l'app mostra il 112 e non invia. Nome e recapito restano al Comitato; posizione e foto vanno anche all'ente. */
@@ -996,11 +1035,11 @@ function crLega(e) {
   // posizione
   let map = null, mk = null;
   const setP = (p, z) => { cr.pos = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) }; crSalva(); $("#cr-gps-t").textContent = "Punto indicato: " + cr.pos.lat.toFixed(5) + ", " + cr.pos.lng.toFixed(5);
-    const f = $('[data-f="dove"]'); if (f) f.classList.remove("err"); if (map) { mk ? mk.setLatLng(p) : (mk = L.marker(p).addTo(map)); if (z) map.setView(p, z); } };
+    const f = $('[data-f="dove"]'); if (f) f.classList.remove("err"); if (map) { mk ? mk.setLatLng(p) : (mk = L.marker(p, { icon: pinIcon("") }).addTo(map)); if (z) map.setView(p, z); } };
   const apriMappa = () => { const box = $("#cr-map"); if (!window.L || !box || map) return; box.hidden = false;
     map = L.map(box).setView(cr.pos ? [cr.pos.lat, cr.pos.lng] : [44.333, 8.44], cr.pos ? 17 : 13);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Mappa © Esri" }).addTo(map);
-    if (cr.pos) mk = L.marker([cr.pos.lat, cr.pos.lng]).addTo(map); map.on("click", x => setP(x.latlng)); setTimeout(() => map.invalidateSize(), 200); };
+    if (cr.pos) mk = L.marker([cr.pos.lat, cr.pos.lng], { icon: pinIcon("") }).addTo(map); map.on("click", x => setP(x.latlng)); setTimeout(() => map.invalidateSize(), 200); };
   $("#cr-mapb").onclick = () => { if (!window.L) { toast("Mappa non disponibile: scrivi il luogo."); return; } apriMappa(); };
   $("#cr-gps").onclick = () => {
     if (!("geolocation" in navigator)) { toast("Posizione non disponibile: indica il punto sulla mappa o scrivi il luogo."); return; }
@@ -1043,7 +1082,7 @@ async function crInvia(e) {
   if (!API) { crNonInviata("Indirizzo dell'archivio non configurato."); return; }
   if (navigator.onLine === false) { crNonInviata(""); return; }
   const el = Date.now() - (cr.t0 || Date.now()); if (el < 3500) await new Promise(r => setTimeout(r, 3500 - el));
-  const d = { token: cr.token, elapsed: Date.now() - cr.t0, website: ($("#website") || {}).value || "", pericolo: cr.pericolo, categoria: cr.categoria, pos: cr.pos, luogo: String(cr.luogo || "").trim(),
+  const d = { app: "sperimentale", token: cr.token, elapsed: Date.now() - cr.t0, website: ($("#website") || {}).value || "", pericolo: cr.pericolo, categoria: cr.categoria, pos: cr.pos, luogo: String(cr.luogo || "").trim(),
     osservata: cr.quando === "ora" && cr.ora ? new Date(cr.ora).toISOString() : new Date().toISOString(), evoluzione: cr.evoluzione || "Non so", fonte: cr.fonte, descrizione: String(cr.descrizione || "").trim(),
     rif: String(cr.rif || "").trim().toUpperCase(), nome: String(cr.nome).trim(), contatto: String(cr.contatto).trim(), consenso: true, informativa_versione: (STATO && STATO.ic_versione) || 0, dispositivo: cr.dispositivo,
     foto: cr.foto.map(f => ({ mime: "image/jpeg", b64: f.split(",")[1] })) };
@@ -1081,6 +1120,7 @@ function scrCrtOk() {
   $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(u.id); $("#cp").textContent = "Copiato ✓"; } catch (e) { toast("Seleziona il codice e copialo"); } };
   $("#cr-altra").onclick = () => { crNuova(u.id, CR_CHI); go("#criticita"); };
 }
+/*CRIT-FINE*/
 
 /* ---------------- percorsi ---------------- */
 let HASH = "";
@@ -1103,13 +1143,13 @@ function route() {
   else if (a === "inviate") scrInviate();
   else if (a === "allerta") scrAllerta();
   else if (a === "avvisi") scrAvvisi();
-  else if (a === "criticita" && !PORT) scrCriticita();
-  else if (a === "criticita-ok" && !PORT) scrCrtOk();
+  else if (SPER && a === "criticita" && !PORT) scrCriticita();
+  else if (SPER && a === "criticita-ok" && !PORT) scrCrtOk();
   else if (a === "profilo") scrProfilo();
   else scrHome();
 }
 if (PORT) {
-  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute("href"); if (h === "#" || a.classList.contains("inf-link") || a.id === "geo-del") return; e.preventDefault(); if (h === "#profilo") { informativaCompleta(); return; } go(h); });
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute("href"); if (h === "#" || a.classList.contains("inf-link")) return; e.preventDefault(); if (h === "#profilo") { informativaCompleta(); return; } go(h); });
   document.body.classList.add("port");
   const avvio = (m) => { HASH = m && FORMS[m] ? "modulo/" + m : ""; route(); };
   try { if (window.google && google.script && google.script.url) google.script.url.getLocation(l => avvio((l.parameter || {}).modulo)); else avvio(new URLSearchParams(location.search).get("modulo")); } catch (e) { avvio(""); }

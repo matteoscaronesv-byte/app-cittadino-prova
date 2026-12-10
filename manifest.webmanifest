@@ -1,8 +1,8 @@
 {
-  "name": "App Cittadino – Comitato Lavagnola & limitrofi",
-  "short_name": "App Cittadino",
+  "name": "App Cittadino Sperimentale – Comitato Lavagnola",
+  "short_name": "Cittadino Prova",
   "lang": "it",
-  "description": "Segnalazioni, proposte, rifiuti, adesione e Albo dei Volontari del Comitato Territoriale",
+  "description": "Versione di prova con la segnalazione delle criticità durante gli eventi di allerta",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

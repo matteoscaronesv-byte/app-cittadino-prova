@@ -1,12 +1,11 @@
-APP CITTADINO 1.2 – Comitato Lavagnola & limitrofi
+APP CITTADINO SPERIMENTALE 1.4 – Comitato Lavagnola & limitrofi
 
-App per i cittadini, separata dal Portale e dal Gestionale. Grafica: progetto Figma «App Cittadini».
-Unico collegamento con il Comitato: i moduli inviati vanno all'archivio (indirizzo in config.js)
-e arrivano nel Gestionale come quelli del Portale (origine «Online»).
+Versione DI PROVA: stesse funzioni dell'App Cittadino più la segnalazione delle criticità sul territorio
+durante gli eventi di allerta aperti dal Comitato (modalità evento, riquadro rosso in Home).
+Da dare solo a chi partecipa alle prove (volontari, Direttivo, ente), non a tutti i cittadini.
+Le criticità inviate da qui sono le uniche accettate dall'archivio: l'App Cittadino per tutti non le ha.
 
-Pubblicazione: GitHub Pages, repository pubblico dedicato (meglio un account GitHub diverso da
-quello del Gestionale), ramo main, cartella / (root). Caricare TUTTI i file di questa cartella.
-
-File: index.html, app.js (l'app), config.js (indirizzo archivio, dati allerta, date sportello annullate),
-leaflet.js/.css (mappa), sw.js (funzionamento senza rete), manifest.webmanifest e icone, logo.png.
-Link diretti: ./#modulo/segnalazione | proposte | rifiuti | adesione | albo   ·   ./#allerta
+Pubblicazione: GitHub Pages, repository SEPARATO da quello dell'App Cittadino (es. «app-cittadino-sperimentale»),
+ramo main, cartella / (root). Caricare TUTTI i file di questa cartella.
+Icona con la fascia arancione «PROVA», nome sul telefono «Cittadino Prova»: si distingue dall'app per tutti.
+Dati sul telefono separati da quelli dell'App Cittadino (bozze, profilo, inviate).

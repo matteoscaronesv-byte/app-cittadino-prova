@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>App Cittadino – Comitato Lavagnola &amp; limitrofi</title>
+<title>App Cittadino Sperimentale – Comitato Lavagnola &amp; limitrofi</title>
 <meta name="description" content="App dei cittadini del Comitato Territoriale Lavagnola – Santuario – Montemoro – Cantagalletto – Marmorassi">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="manifest" href="manifest.webmanifest">
@@ -152,6 +152,16 @@ textarea.in{min-height:120px;resize:vertical;line-height:1.45}
 .sig canvas{width:100%;height:100%;display:block;border-radius:12px}
 .sig button{position:absolute;top:8px;right:8px;border:0;background:#fff;border-radius:8px;padding:6px 10px;font-weight:600;color:var(--primary);cursor:pointer}
 .map{height:220px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:#e3eae2}
+/* 2.7.1 segnaposto ben visibile (l'icona standard di Leaflet non è inclusa nell'app) e più punti */
+.gpin-w{background:none;border:0}
+.gpin{position:absolute;left:1px;top:0;width:38px;height:38px;border-radius:50% 50% 50% 0;background:#d62828;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.55),0 0 0 3px rgba(214,40,40,.3)}
+.gpin b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);color:#fff;font:700 15px/1 system-ui,sans-serif}
+.gpin b:empty::after{content:"";width:12px;height:12px;border-radius:50%;background:#fff}
+.gl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.gl li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2,#f4f5f7);font-size:13.5px}
+.gl li span:nth-child(2){flex:1;font-variant-numeric:tabular-nums}
+.gk{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#d62828;color:#fff;font-weight:700;font-size:12.5px;flex:none}
+.gx{border:0;background:none;color:#b42318;font-weight:600;font-size:13px;padding:6px 8px;min-height:36px;cursor:pointer}
 .pos{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--primary-soft);color:var(--primary);font-weight:600;font-size:13.5px;border:0;cursor:pointer;text-align:left;min-height:48px}
 /* riepilogo, esito */
 .sum{background:var(--bg);border-radius:16px;padding:16px;display:grid;gap:8px;font-size:13px}
@@ -284,6 +294,7 @@ textarea.in{min-height:120px;resize:vertical;line-height:1.45}
 .evh-m{margin:0;font-size:13px;line-height:18px;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px}
 .evh-b{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;background:#fff;color:var(--danger);font-weight:800;font-size:16px;text-decoration:none;margin-top:4px}
 .evh small{font-size:12px;line-height:16px;opacity:.95}.evh a[href^="tel"]{color:#fff;font-weight:800}
+.sper{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#fff4e5;color:#7a4300;border:1px dashed #e0a24a;font-size:12.5px;line-height:17px}.sper .i{flex:none;width:18px;height:18px}
 .crt-off{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;border:1px solid var(--border);background:#fff}
 .crt-off .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--danger-soft);color:var(--danger);flex:none}
 .crt-off b{display:block;font-size:14px}.crt-off small{display:block;font-size:12.5px;line-height:17px;color:var(--muted);margin-top:2px}
