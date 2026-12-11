@@ -1,14 +1,14 @@
 {
-  "name": "PROTOTIPO – App Cittadino Comitato Lavagnola",
-  "short_name": "Cittadino Prototipo",
+  "name": "App Cittadino Sperimentale – Comitato Lavagnola",
+  "short_name": "Cittadino Prova",
   "lang": "it",
-  "description": "Prototipo della nuova App Cittadino: menu Home, Richieste, Partecipa, Avvisi, Tessere. Versione di prova, non ufficiale.",
+  "description": "Versione di prova con la segnalazione delle criticità durante gli eventi di allerta",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFFFFF",
-  "theme_color": "#E07A00",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "icon-192.png",
@@ -25,6 +25,16 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Segnala un problema",
+      "url": "./#modulo/segnalazione"
+    },
+    {
+      "name": "Allerta meteo",
+      "url": "./#allerta"
     }
   ]
 }

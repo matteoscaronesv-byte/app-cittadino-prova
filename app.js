@@ -8,13 +8,13 @@ const PORT = !!window.PORTALE_MODE;
 /* 1.4: due app dallo stesso codice. SPER è fissato alla costruzione (cittadini/build.py):
    - App Cittadino (per tutti): SPER = false, il codice delle criticità e della modalità evento viene tolto dal file;
    - App Cittadino Sperimentale: SPER = true, stesse funzioni più la segnalazione delle criticità durante gli eventi. */
-const SPER = false;                       // stessa app servita da Apps Script come Portale (layer 4 di Figma)
+const SPER = true;                       // stessa app servita da Apps Script come Portale (layer 4 di Figma)
 const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.6";
-const LS = "ctcitpr_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
+const VERSIONE = "1.5";
+const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
   "Alta Valle Letimbro (San Bartolomeo del Bosco, Naso di Gatto)", "Cantagalletto e loc. Ciatti – Via Mageni", "Marmorassi",
@@ -66,7 +66,7 @@ function caricaStato() {
   if (!p) return;
   return p.then(r => { if (r && r.ok) { const prima = JSON.stringify((STATO || {}).evento || null);
     STATO = { informativa_versione: r.informativa_versione || 0, informativa: r.informativa || "", evento: SPER ? (r.evento || null) : null, ic_versione: r.informativa_criticita_versione || 0, ic_testo: r.informativa_criticita || "", ic_bozza: !!r.informativa_criticita_bozza, t: Date.now() };
-    ls.set("stato", STATO); } }).catch(() => { });
+    ls.set("stato", STATO); if (SPER && prima !== JSON.stringify(STATO.evento) && !PORT) aggiornaEvento(); } }).catch(() => { });
 }
 function informativaCompleta() {
   const t = STATO && STATO.informativa;
@@ -236,8 +236,8 @@ function boxInstalla() {
   return `<section class="inst" aria-label="Installa l'app">
     <div class="hd"><span class="ic">${ic("install")}</span><div><b>Aggiungi l'app alla schermata Home</b><div class="hint">Gratis, senza App Store né Play Store. Si apre come un'app normale.</div></div></div>
     <div class="seg" role="group" aria-label="Il tuo telefono"><button type="button" data-os="ios" aria-pressed="${ios}">iPhone · Safari</button><button type="button" data-os="and" aria-pressed="${!ios}">Android · Chrome</button></div>
-    <ol class="steps" id="st-ios" ${ios ? "" : "hidden"}><li>Apri questa pagina con Safari (da iOS 16.4 va bene anche Chrome).</li><li>Tocca il pulsante Condividi ${ic("share")}: il quadrato con la freccia in su.</li><li>Scorri e scegli «Aggiungi alla schermata Home», poi tocca «Aggiungi».</li><li>L'icona «Cittadino Prototipo» compare sulla schermata Home: d'ora in poi apri l'app da lì.</li></ol>
-    <ol class="steps" id="st-and" ${ios ? "hidden" : ""}><li>Apri questa pagina con Chrome.</li><li>Tocca «Installa l'app» qui sotto, oppure il menu con i tre puntini in alto a destra.</li><li>Scegli «Aggiungi a schermata Home» e poi «Installa».</li><li>L'icona «Cittadino Prototipo» compare tra le app: d'ora in poi apri l'app da lì.</li></ol>
+    <ol class="steps" id="st-ios" ${ios ? "" : "hidden"}><li>Apri questa pagina con Safari (da iOS 16.4 va bene anche Chrome).</li><li>Tocca il pulsante Condividi ${ic("share")}: il quadrato con la freccia in su.</li><li>Scorri e scegli «Aggiungi alla schermata Home», poi tocca «Aggiungi».</li><li>L'icona «${SPER ? "Cittadino Prova" : "App Cittadino"}» compare sulla schermata Home: d'ora in poi apri l'app da lì.</li></ol>
+    <ol class="steps" id="st-and" ${ios ? "hidden" : ""}><li>Apri questa pagina con Chrome.</li><li>Tocca «Installa l'app» qui sotto, oppure il menu con i tre puntini in alto a destra.</li><li>Scegli «Aggiungi a schermata Home» e poi «Installa».</li><li>L'icona «${SPER ? "Cittadino Prova" : "App Cittadino"}» compare tra le app: d'ora in poi apri l'app da lì.</li></ol>
     <button type="button" class="btn s" id="inst-btn" ${deferredPrompt && !ios ? "" : "hidden"}>${ic("install")} Installa l'app</button>
     <div class="hint">${ic("info")} Il riquadro non compare più quando apri l'app dall'icona. L'app non contiene dati personali di altri: puoi eliminarla in qualsiasi momento.</div></section>`;
 }
@@ -355,6 +355,7 @@ function scrHome() {
   const nome = prof.ricorda && prof.nome ? String(prof.nome).split(" ")[0] : "";
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Ciao${nome ? " " + esc(nome) : ""}! 👋</h2><div class="sub" style="margin:2px 0 0">Comitato Lavagnola &amp; limitrofi</div></div></div>
+    ${SPER ? `<div class="sper" role="note">${ic("info")}<span><b>App sperimentale</b> · per le prove della segnalazione delle criticità durante gli eventi di allerta</span></div><div id="evt-home">${eventoHomeHtml()}</div>` : ""}
     <a class="strip lv-nd" id="strip" href="#allerta">${ic("meteo")}<span style="flex:1"><b>ALLERTA METEO · ZONA B</b><span>Lettura in corso…</span></span>${ic("next")}</a>
     ${standalone() ? "" : `<div id="inst-home">${boxInstalla()}</div>`}
     <section class="sec"><div class="lbl">Cosa vuoi fare?</div><div class="grid">
@@ -362,6 +363,7 @@ function scrHome() {
       <a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>
     </div></section>
     ${sportelloHtml()}
+    ${!SPER || PORT || (STATO && STATO.evento) ? "" : `<section class="crt-off" aria-label="Criticità sul territorio"><span class="ic">${ic("emergenza")}</span><div><b>Criticità sul territorio</b><small>Il modulo si attiva solo quando il Comitato apre la modalità evento durante un'allerta. In caso di pericolo chiama subito il <a href="tel:112">112</a>.</small></div></section>`}
     <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
   const ih = $("#inst-home"); if (ih) legaInstalla(ih);
@@ -690,7 +692,7 @@ function scrProfilo() {
       <a class="rowl" href="tel:112"><span><b>Emergenze</b><small>Pericolo per persone o cose: 112</small></span>${ic("tel")}</a></section>
     ${standalone() ? "" : boxInstalla()}
     <button type="button" class="btn s" id="cancella">Cancella i dati salvati su questo telefono</button>
-    <p class="hint" style="text-align:center">Comitato Lavagnola &amp; limitrofi · App Cittadino Prototipo ${VERSIONE}</p>
+    <p class="hint" style="text-align:center">Comitato Lavagnola &amp; limitrofi · App Cittadino ${VERSIONE}</p>
   </div>${nav("#profilo")}</main>`;
   legaInstalla(app);
   $("#inf-full").onclick = informativaCompleta;
@@ -1041,517 +1043,191 @@ setInterval(() => {
 }, AGG_MIN * 60000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cacheAlT && Date.now() - cacheAlT > AGG_MIN * 60000 && $("#strip")) striscia(); });
 
-/* La segnalazione delle criticità esiste solo nell'App Cittadino Sperimentale. */
+/*CRIT-INIZIO*/
+/* ---------------- criticità sul territorio (2.6.0): solo durante un evento REALE aperto dal Comitato ----------------
+   Figma 02b (home), 07 (modulo), 07b (registrata), 07c (non inviata). Non è un servizio di soccorso: con persone in pericolo
+   l'app mostra il 112 e non invia. Nome e recapito restano al Comitato; posizione e foto vanno anche all'ente. */
+const CRT_CAT_DEF = ["Allagamento di strada o spazio pubblico", "Acqua in prossimità di edifici", "Frana, smottamento o materiale sulla strada", "Albero, ramo o ostacolo caduto",
+  "Danno a strada, muro o infrastruttura", "Accesso a una località interrotto", "Mancanza di energia elettrica", "Interruzione di acqua o comunicazioni", "Altro"];
+const CRT_EVOL_DEF = ["Stabile", "In aumento", "In diminuzione", "Non so"];
+const oraIt = (iso) => { try { return new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+const LIVCOL = { Gialla: "gialla", Arancione: "arancione", Rossa: "rossa" };
+function eventoHomeHtml() {
+  const e = STATO && STATO.evento; if (!e || PORT) return "";
+  const pres = e.presidio === "Attivo" ? "Presidio del Comitato attivo" : e.presidio === "Servizio ridotto" ? "Presidio del Comitato a servizio ridotto" : "Presidio del Comitato non attivo";
+  return `<section class="evh" aria-label="Modalità evento attiva"><div class="evh-k">${ic("emergenza")}<span>MODALITÀ EVENTO ATTIVA</span></div>
+    <b class="evh-t">${esc(e.titolo)}${e.livello && e.livello !== "Nessuna" ? ` · allerta ${esc(String(e.livello).toLowerCase())}` : ""}</b>
+    <div class="evh-p"><i class="${e.presidio === "Attivo" ? "on" : ""}"></i>${esc(pres)}${e.aggiornato_il ? " · aggiornato alle " + esc(oraIt(e.aggiornato_il)) : ""}</div>
+    ${e.messaggio ? `<p class="evh-m">${esc(e.messaggio)}</p>` : ""}
+    <a class="evh-b" href="#criticita">Segnala una criticità</a>
+    <small>Non è un servizio di soccorso: in pericolo chiama il <a href="tel:112">112</a>. Non uscire per segnalare.</small></section>`;
+}
+function aggiornaEvento() { const b = $("#evt-home"); if (b) { b.innerHTML = eventoHomeHtml(); const off = $(".crt-off"); if (off && STATO && STATO.evento) off.remove(); } else if (/^#?criticita$/.test(location.hash) && !(STATO && STATO.evento)) scrCriticita(); }
+setInterval(() => { if (!PORT && document.visibilityState === "visible" && ["", "#home", "#criticita"].includes(location.hash)) caricaStato(); }, 120000);
+
+let cr = null, CR_CHI = null;   // CR_CHI: nome e recapito dell'ultimo invio, solo in memoria (per «Aggiungi un'altra osservazione»)     // stato del modulo criticità (bozza sul telefono)
+function crNuova(rif, chi) {
+  const prof = Object.assign({}, ls.get("profilo", {}) || {}, chi || {});
+  cr = { token: token(), t0: Date.now(), pericolo: "No", categoria: "", pos: null, luogo: "", quando: "adesso", ora: "", evoluzione: "", fonte: "visto", descrizione: "", foto: [],
+    rif: rif || "", nome: prof.nome || "", contatto: prof.telefono || prof.email || "", consenso: false, dispositivo: ls.get("disp", null) || (ls.set("disp", token()), ls.get("disp", "")) };
+  crSalva();
+}
+function crSalva() { try { ls.set("bozza_criticita", cr); } catch (e) { const f = cr.foto; cr.foto = []; ls.set("bozza_criticita", cr); cr.foto = f; } }
+function informativaCriticita() {
+  const t = (STATO && STATO.ic_testo) || "Informativa per le segnalazioni di criticità: i dati sono raccolti dal Comitato per gestire le criticità durante gli eventi di allerta e trasmetterli al Comune di Savona e alla Protezione civile. Non è un servizio di soccorso: in caso di pericolo chiama il 112.";
+  modale(`<h2>Informativa – criticità sul territorio</h2><div class="inf-t">${esc(t)}</div>${STATO && STATO.ic_versione ? `<p class="hint">Versione ${esc(STATO.ic_versione)}</p>` : ""}<button type="button" class="btn p" id="inf-ok">Chiudi</button>`);
+  $("#inf-ok").onclick = chiudiModale;
+}
+function scrCriticita() {
+  const e = STATO && STATO.evento;
+  if (!e) {
+    app.innerHTML = `<main class="scr">${topbar("Criticità sul territorio", "#home", `<a class="ib" href="tel:112" aria-label="Chiama il 112">${ic("tel")}</a>`)}<div class="cnt">
+      <div class="note w">${ic("info")}<span><b>Il canale non è attivo.</b> Il modulo si apre solo quando il Comitato attiva la modalità evento durante un'allerta. Per guasti e problemi non urgenti usa «Segnala un problema».</span></div>
+      <div class="note d">${ic("tel")}<span><b>In caso di pericolo chiama subito il 112.</b></span></div>
+      <a class="btn t" href="#modulo/segnalazione">Segnala un problema</a><a class="btn s" href="#home">Torna alla home</a></div></main>`;
+    return;
+  }
+  if (!cr) cr = ls.get("bozza_criticita", null);
+  if (!cr || !cr.token) crNuova("");
+  const CAT = e.categorie && e.categorie.length ? e.categorie : CRT_CAT_DEF, EV = e.evoluzioni && e.evoluzioni.length ? e.evoluzioni : CRT_EVOL_DEF;
+  const ch = (k, opts, red) => `<div class="chips${red ? " red" : ""}">${opts.map(([v, l]) => `<button type="button" class="chip" data-cr="${k}" data-v="${esc(v)}" aria-pressed="${cr[k] === v}">${esc(l)}</button>`).join("")}</div>`;
+  const pres = e.presidio === "Attivo" ? "Presidio del Comitato attivo" : "Presidio: " + String(e.presidio || "").toLowerCase();
+  app.innerHTML = `<main class="scr">${topbar("Criticità sul territorio", "#home", `<a class="ib" href="tel:112" aria-label="Chiama il 112">${ic("tel")}</a>`)}<div class="cnt crt">
+    <section class="crt-sos" aria-label="Avvertenze"><b>${ic("emergenza")}Non è un servizio di soccorso</b>
+      <span>${ic("tel")}In caso di pericolo chiama subito il <a href="tel:112">112</a></span><span>${ic("close")}Non uscire e non avvicinarti al pericolo per segnalare o fotografare</span><span>${ic("info")}La registrazione non equivale a presa in carico</span></section>
+    <section class="card crt-ev"><div class="kick">Evento in corso</div><b>${esc(e.titolo)}</b><span class="crt-pr"><i class="${e.presidio === "Attivo" ? "on" : ""}"></i>${esc(pres)}${e.aggiornato_il ? " · aggiornato alle " + esc(oraIt(e.aggiornato_il)) : ""}</span></section>
+    <form id="crf" novalidate>
+    <input type="text" id="website" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    <div class="f" data-f="pericolo"><div class="lb">Ci sono persone in pericolo? <span class="req">*</span></div>${ch("pericolo", [["No", "No"], ["Sì", "Sì"]], true)}<div class="hint">Se rispondi Sì ti mostriamo subito come chiamare il 112 e puoi fermarti qui.</div></div>
+    <div class="f" data-f="categoria"><div class="lb">Che cosa hai osservato? <span class="req">*</span></div>${ch("categoria", CAT.map(c => [c, c]))}</div>
+    <div class="f" data-f="dove"><div class="lb">Dove si trova la criticità? <span class="req">*</span></div>
+      <button type="button" class="pos" id="cr-gps">${ic("loc")}<span id="cr-gps-t">${cr.pos ? "Punto indicato: " + cr.pos.lat.toFixed(5) + ", " + cr.pos.lng.toFixed(5) : "Usa la mia posizione"}</span></button>
+      <button type="button" class="lnk" id="cr-mapb">${ic("loc")} ${cr.pos ? "Correggi sulla mappa" : "Indica sulla mappa"} (facoltativo)</button>
+      <div class="map" id="cr-map" hidden></div>
+      <input class="in" id="cr-luogo" placeholder="Via, civico o punto di riferimento" value="${esc(cr.luogo)}" aria-label="Luogo">
+      <div class="hint">Il punto deve indicare la criticità, non il telefono: se sei lontano, correggilo sulla mappa.</div></div>
+    <div class="f" data-f="quando"><div class="lb">Quando l'hai osservato? <span class="req">*</span></div>${ch("quando", [["adesso", "Adesso"], ["ora", "Indica data e ora"]])}
+      ${cr.quando === "ora" ? `<input class="in" type="datetime-local" id="cr-ora" value="${esc(cr.ora)}" max="${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}" aria-label="Data e ora">` : ""}</div>
+    <div class="f"><div class="lb">Come sta evolvendo?</div>${ch("evoluzione", EV.map(c => [c, c]))}</div>
+    <div class="f" data-f="fonte"><div class="lb">Come lo sai? <span class="req">*</span></div>${ch("fonte", [["visto", "L'ho visto di persona"], ["riferito", "Me l'hanno riferito"]])}</div>
+    <div class="f" data-f="descrizione"><label for="cr-desc">Descrivi in breve <span class="req">*</span></label><textarea class="in" id="cr-desc" rows="4" maxlength="2000" placeholder="Es. terra e sassi sulla carreggiata, metà strada ostruita">${esc(cr.descrizione)}</textarea></div>
+    <div class="f"><div class="lb">Foto (facoltative)</div><div class="ph" id="cr-ph">${cr.foto.map((f, i) => `<div class="t" style="background-image:url('${f}')"><button type="button" data-crdel="${i}" aria-label="Togli la foto">×</button></div>`).join("")}
+      ${cr.foto.length < 3 ? `<label class="add">${ic("foto")}Scatta / scegli<input type="file" id="cr-in" accept="image/*" multiple></label>` : ""}</div><div class="hint">Fino a 3 foto, ridotte in automatico. Non fotografare persone.</div></div>
+    <div class="f"><label for="cr-rif">È un aggiornamento? Codice della segnalazione precedente</label><input class="in" id="cr-rif" placeholder="Facoltativo, es. CRT-2026-0003" value="${esc(cr.rif)}" autocapitalize="characters"></div>
+    <div class="lbl" style="margin-top:6px">I tuoi dati</div>
+    <div class="f" data-f="nome"><label for="cr-nome">Nome e cognome <span class="req">*</span></label><input class="in" id="cr-nome" autocomplete="name" value="${esc(cr.nome)}"></div>
+    <div class="f" data-f="contatto"><label for="cr-con">E-mail o telefono <span class="req">*</span></label><input class="in" id="cr-con" autocomplete="tel" value="${esc(cr.contatto)}"><div class="hint">Non sono visibili al Comune: se servono, li chiede al Comitato. Non indicare dati sanitari né nomi di persone fragili.</div></div>
+    <section class="card crt-dopo"><b>Cosa succede dopo l'invio</b><ol><li>Ricevi subito un codice: la segnalazione è registrata.</li><li>Il Comitato la collega all'evento e alle altre segnalazioni sullo stesso fatto.</li><li>La Protezione civile comunale la consulta o la riceve dal Comitato.</li><li>Il Comitato ti avvisa della presa in carico solo quando il Comune la conferma.</li></ol></section>
+    <div class="f" data-f="consenso"><label class="ck"><input type="checkbox" id="cr-ok" ${cr.consenso ? "checked" : ""}><span>Ho letto l'<a href="#" id="cr-inf">informativa per le criticità</a>: posizione e foto sono condivise con il Comune e con gli operatori comunali incaricati <span class="req">*</span></span></label></div>
+    </form></div>
+    <div class="foot"><button type="button" class="btn d" id="cr-invia">Invia la segnalazione</button></div></main>`;
+  crLega(e);
+}
+function crLega(e) {
+  const crf = $("#crf");
+  crf.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-cr]"); if (b) { const k = b.dataset.cr; cr[k] = b.dataset.v; crSalva();
+      if (k === "pericolo" && cr.pericolo === "Sì") { crPericolo(); return; }
+      if (k === "quando") { crTesti(); scrCriticita(); return; }
+      $$(`[data-cr="${k}"]`).forEach(x => x.setAttribute("aria-pressed", x.dataset.v === cr[k])); const f = b.closest(".f"); if (f) f.classList.remove("err"); }
+    const d = ev.target.closest("[data-crdel]"); if (d) { crTesti(); cr.foto.splice(+d.dataset.crdel, 1); crSalva(); scrCriticita(); }
+  });
+  crf.addEventListener("input", () => { crTesti(); crSalva(); });
+  $("#cr-inf").onclick = (ev) => { ev.preventDefault(); informativaCriticita(); };
+  const fin = $("#cr-in"); if (fin) fin.onchange = async () => { crTesti(); for (const file of Array.from(fin.files || [])) { if (cr.foto.length >= 3) break; try { cr.foto.push(await riduci(file)); } catch (x) { toast("Impossibile leggere la foto."); } } crSalva(); scrCriticita(); };
+  // posizione
+  let map = null, mk = null;
+  const setP = (p, z) => { cr.pos = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) }; crSalva(); $("#cr-gps-t").textContent = "Punto indicato: " + cr.pos.lat.toFixed(5) + ", " + cr.pos.lng.toFixed(5);
+    const f = $('[data-f="dove"]'); if (f) f.classList.remove("err"); if (map) { mk ? mk.setLatLng(p) : (mk = L.marker(p, { icon: pinIcon("") }).addTo(map)); if (z) map.setView(p, z); } };
+  const apriMappa = () => { const box = $("#cr-map"); if (!window.L || !box || map) return; box.hidden = false;
+    map = L.map(box).setView(cr.pos ? [cr.pos.lat, cr.pos.lng] : [44.333, 8.44], cr.pos ? 17 : 13);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Mappa © Esri" }).addTo(map);
+    if (cr.pos) mk = L.marker([cr.pos.lat, cr.pos.lng], { icon: pinIcon("") }).addTo(map); map.on("click", x => setP(x.latlng)); setTimeout(() => map.invalidateSize(), 200); };
+  $("#cr-mapb").onclick = () => { if (!window.L) { toast("Mappa non disponibile: scrivi il luogo."); return; } apriMappa(); };
+  $("#cr-gps").onclick = () => {
+    if (!("geolocation" in navigator)) { toast("Posizione non disponibile: indica il punto sulla mappa o scrivi il luogo."); return; }
+    $("#cr-gps-t").textContent = "Ricerca della posizione…";
+    navigator.geolocation.getCurrentPosition(p => setP({ lat: p.coords.latitude, lng: p.coords.longitude }, 18), () => { $("#cr-gps-t").textContent = "Posizione non disponibile: usa la mappa o scrivi il luogo"; }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $("#cr-invia").onclick = () => crInvia(e);
+}
+function crTesti() {
+  const v = (id) => { const x = $(id); return x ? x.value : null; };
+  if (v("#cr-luogo") !== null) cr.luogo = v("#cr-luogo"); if (v("#cr-desc") !== null) cr.descrizione = v("#cr-desc"); if (v("#cr-rif") !== null) cr.rif = v("#cr-rif");
+  if (v("#cr-nome") !== null) cr.nome = v("#cr-nome"); if (v("#cr-con") !== null) cr.contatto = v("#cr-con"); if (v("#cr-ora") !== null) cr.ora = v("#cr-ora");
+  const ok = $("#cr-ok"); if (ok) cr.consenso = ok.checked;
+}
+function crPericolo() {
+  modale(`<h2 style="color:var(--danger)">Chiama subito il 112</h2><p>Se ci sono persone in pericolo <b>non usare questa app</b>: chiama il numero unico di emergenza. La chiamata funziona anche senza internet.</p>
+    <a class="btn d" href="tel:112">${ic("tel")} Chiama il 112</a><button type="button" class="btn s" id="pr-no">Nessuno è in pericolo: continua</button><a class="btn t" href="#home" id="pr-home">Torna alla home</a>`);
+  $("#pr-no").onclick = () => { cr.pericolo = "No"; crSalva(); chiudiModale(); scrCriticita(); };
+  $("#pr-home").onclick = () => chiudiModale();
+}
+function crMancanti() {
+  const m = [];
+  if (cr.pericolo !== "No") m.push("pericolo");
+  if (!cr.categoria) m.push("categoria");
+  if (!cr.pos && String(cr.luogo || "").trim().length < 4) m.push("dove");
+  if (cr.quando === "ora" && !cr.ora) m.push("quando");
+  if (!cr.fonte) m.push("fonte");
+  if (String(cr.descrizione || "").trim().length < 5) m.push("descrizione");
+  if (!String(cr.nome || "").trim()) m.push("nome");
+  const c = String(cr.contatto || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(c) && c.replace(/\D/g, "").length < 6) m.push("contatto");
+  if (!cr.consenso) m.push("consenso");
+  return m;
+}
+let crInviando = false;
+async function crInvia(e) {
+  if (crInviando) return; crTesti(); crSalva();
+  if (cr.pericolo === "Sì") { crPericolo(); return; }
+  const m = crMancanti();
+  if (m.length) { $$(".crt .f").forEach(f => f.classList.toggle("err", m.includes(f.dataset.f))); const f = $(`.crt [data-f="${m[0]}"]`); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" }); toast("Completa i campi segnati in rosso."); return; }
+  if (!API) { crNonInviata("Indirizzo dell'archivio non configurato."); return; }
+  if (navigator.onLine === false) { crNonInviata(""); return; }
+  const el = Date.now() - (cr.t0 || Date.now()); if (el < 3500) await new Promise(r => setTimeout(r, 3500 - el));
+  const d = { app: "sperimentale", token: cr.token, elapsed: Date.now() - cr.t0, website: ($("#website") || {}).value || "", pericolo: cr.pericolo, categoria: cr.categoria, pos: cr.pos, luogo: String(cr.luogo || "").trim(),
+    osservata: cr.quando === "ora" && cr.ora ? new Date(cr.ora).toISOString() : new Date().toISOString(), evoluzione: cr.evoluzione || "Non so", fonte: cr.fonte, descrizione: String(cr.descrizione || "").trim(),
+    rif: String(cr.rif || "").trim().toUpperCase(), nome: String(cr.nome).trim(), contatto: String(cr.contatto).trim(), consenso: true, informativa_versione: (STATO && STATO.ic_versione) || 0, dispositivo: cr.dispositivo,
+    foto: cr.foto.map(f => ({ mime: "image/jpeg", b64: f.split(",")[1] })) };
+  crInviando = true; const b = $("#cr-invia"); if (b) { b.disabled = true; b.textContent = "Invio in corso…"; }
+  try {
+    let r;
+    try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 60000);
+      r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "cr_cittadino", criticita: d }), signal: ctl.signal }).then(x => x.json()).finally(() => clearTimeout(to)); }
+    catch (x) { crNonInviata(x && x.name === "AbortError" ? "L'archivio non ha risposto in tempo." : ""); return; }
+    if (!r || !r.ok || !r.id) { modale(`<h2 style="color:var(--warning)">Non registrata</h2><p>${esc((r && r.error) || "L'archivio non ha restituito il codice.")}</p><p style="color:var(--danger)"><b>Se ci sono persone in pericolo chiama il 112.</b></p><button type="button" class="btn p" id="cl">Chiudi</button>`); $("#cl").onclick = chiudiModale; return; }
+    const elenco = (ls.get("inviate", []) || []).filter(x => !(x.id === r.id && x.tipo === "criticita"));
+    elenco.unshift({ id: r.id, tipo: "criticita", nome: "Criticità sul territorio", ogg: cr.categoria + (cr.luogo ? " – " + cr.luogo : ""), data: new Date().toISOString() });
+    ls.set("inviate", elenco.slice(0, 200));
+    const prof = ls.get("profilo", {}) || {}; if (prof.ricorda) { prof.nome = d.nome; if (/@/.test(d.contatto)) prof.email = d.contatto; else prof.telefono = d.contatto; ls.set("profilo", prof); }
+    ls.set("crt_ultimo", { id: r.id, collegata: !!r.collegata, n: r.n || 1 }); CR_CHI = { nome: d.nome, telefono: /@/.test(d.contatto) ? "" : d.contatto, email: /@/.test(d.contatto) ? d.contatto : "" }; ls.del("bozza_criticita"); cr = null; go("#criticita-ok");
+  } finally { crInviando = false; const b2 = $("#cr-invia"); if (b2) { b2.disabled = false; b2.textContent = "Invia la segnalazione"; } }
+}
+function crNonInviata(motivo) {
+  app.innerHTML = `<main class="scr"><div class="cnt ok" style="padding-top:48px">
+    <div class="ring ko"><div>${ic("close")}</div></div>
+    <div><h2 class="h2" style="color:var(--warning)">Non inviata</h2><p class="sub">${motivo ? esc(motivo) + " " : "Il telefono non è connesso. "}La segnalazione è salvata su questo telefono, ma il Comitato <b>NON</b> l'ha ricevuta.</p></div>
+    <div class="note d" style="text-align:left">${ic("tel")}<span><b>Se ci sono persone in pericolo chiama il 112: le chiamate di emergenza funzionano anche senza internet.</b></span></div>
+    <div class="note" style="text-align:left">${ic("info")}<span>Riprova appena torna la rete. Finché non compare il codice, la segnalazione non è registrata.</span></div>
+  </div><div class="foot" style="flex-direction:column"><button type="button" class="btn p" id="cr-rip">Riprova l'invio</button><a class="btn s" href="#criticita" id="cr-mod">Modifica la segnalazione</a></div></main>`;
+  $("#cr-rip").onclick = () => { scrCriticita(); setTimeout(() => crInvia(STATO && STATO.evento), 50); };
+}
+function scrCrtOk() {
+  const u = ls.get("crt_ultimo"); if (!u) { go("#home"); return; }
+  app.innerHTML = `<main class="scr"><div class="cnt ok" style="padding-top:48px">
+    <div class="ring"><div>${ic("check")}</div></div>
+    <div><h2 class="h2">Segnalazione registrata</h2><p class="sub">${u.collegata ? `Il Comitato aveva già una segnalazione sullo stesso fatto: la tua è stata aggiunta (${esc(u.n)} in tutto). ` : ""}Codice ${esc(u.id)}. La registrazione non equivale alla presa in carico da parte dei soccorsi o del Comune.</p></div>
+    <div class="code"><span class="hint">Codice della segnalazione</span><b>${esc(u.id)}</b><button type="button" class="copy" id="cp">${ic("copy")} Copia codice</button></div>
+    <section class="card crt-dopo" style="text-align:left"><span>${ic("list")} Durante l'evento non inviamo ricevute via e-mail: il codice è salvato in «Inviate» su questo telefono.</span><span>${ic("info")} Ti avvisiamo della presa in carico solo quando il Comune la conferma.</span><span class="r">${ic("tel")} <b>Se la situazione peggiora e ci sono persone in pericolo, chiama il 112.</b></span></section>
+  </div><div class="foot" style="flex-direction:column"><button type="button" class="btn s" id="cr-altra">Aggiungi un'altra osservazione</button><a class="btn p" href="#home">Torna alla home</a></div></main>`;
+  $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(u.id); $("#cp").textContent = "Copiato ✓"; } catch (e) { toast("Seleziona il codice e copialo"); } };
+  $("#cr-altra").onclick = () => { crNuova(u.id, CR_CHI); go("#criticita"); };
+}
+/*CRIT-FINE*/
 
 /* ---------------- percorsi ---------------- */
 let HASH = "";
 function go(h) { h = String(h || "").replace(/^#/, ""); if (PORT) { HASH = h; route(); window.scrollTo(0, 0); } else location.hash = "#" + h; }
-/* ---------------- QR (codifica byte, correzione M), sul telefono: nessun dato esce dall'app ----------------
-   Riduzione dell'algoritmo pubblico di Project Nayuki (licenza MIT). */
-const QR = (() => {
-  const ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
-  const BLK = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
-  const raw = (v) => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
-  const dataCw = (v) => Math.floor(raw(v) / 8) - ECC[v] * BLK[v];
-  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; };
-  const divisor = (d) => { const r = new Array(d).fill(0); r[d - 1] = 1; let root = 1; for (let i = 0; i < d; i++) { for (let j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 0x02); } return r; };
-  const remainder = (data, div) => { const r = div.map(() => 0); for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => r[i] ^= mul(c, f)); } return r; };
-  const align = (v) => { if (v === 1) return []; const n = Math.floor(v / 7) + 2, step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, out = [6]; for (let p = v * 4 + 10; out.length < n; p -= step) out.splice(1, 0, p); return out; };
-  function make(text) {
-    const bytes = Array.from(new TextEncoder().encode(String(text)));
-    let v = 1; for (; v <= 40; v++) { const cc = v < 10 ? 8 : 16; if (4 + cc + bytes.length * 8 <= dataCw(v) * 8) break; }
-    if (v > 40) throw new Error("Testo troppo lungo per il QR");
-    const bits = []; const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
-    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
-    const cap = dataCw(v) * 8; put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
-    for (let p = 0xEC; bits.length < cap; p ^= 0xEC ^ 0x11) put(p, 8);
-    const dat = []; for (let i = 0; i < bits.length; i += 8) dat.push(bits.slice(i, i + 8).reduce((a, b) => a << 1 | b, 0));
-    const nb = BLK[v], ec = ECC[v], rw = Math.floor(raw(v) / 8), ns = nb - rw % nb, sl = Math.floor(rw / nb), dv = divisor(ec), blocks = [];
-    for (let i = 0, k = 0; i < nb; i++) { const d = dat.slice(k, k + sl - ec + (i < ns ? 0 : 1)); k += d.length; const e = remainder(d, dv); if (i < ns) d.push(0); blocks.push(d.concat(e)); }
-    const all = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== sl - ec || j >= ns) all.push(b[i]); });
-    const S = v * 4 + 17, m = [...Array(S)].map(() => new Array(S).fill(false)), fn = [...Array(S)].map(() => new Array(S).fill(false));
-    const set = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
-    for (let i = 0; i < S; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
-    const finder = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), xx = x + dx, yy = y + dy; if (xx >= 0 && xx < S && yy >= 0 && yy < S) set(xx, yy, d !== 2 && d !== 4); } };
-    finder(3, 3); finder(S - 4, 3); finder(3, S - 4);
-    const ap = align(v), na = ap.length;
-    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
-    const fmt = (mask) => { const d = (0 << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412;   // livello M = 00
-      for (let i = 0; i <= 5; i++) set(8, i, ((b >>> i) & 1) === 1); set(8, 7, ((b >>> 6) & 1) === 1); set(8, 8, ((b >>> 7) & 1) === 1); set(7, 8, ((b >>> 8) & 1) === 1);
-      for (let i = 9; i < 15; i++) set(14 - i, 8, ((b >>> i) & 1) === 1);
-      for (let i = 0; i < 8; i++) set(S - 1 - i, 8, ((b >>> i) & 1) === 1); for (let i = 8; i < 15; i++) set(8, S - 15 + i, ((b >>> i) & 1) === 1); set(8, S - 8, true); };
-    fmt(0);
-    if (v >= 7) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = (v << 12) | r;
-      for (let i = 0; i < 18; i++) { const bt = ((b >>> i) & 1) === 1, a = S - 11 + i % 3, c = Math.floor(i / 3); set(a, c, bt); set(c, a, bt); } }
-    let i = 0;
-    for (let right = S - 1; right >= 1; right -= 2) { if (right === 6) right = 5;
-      for (let vert = 0; vert < S; vert++) for (let j = 0; j < 2; j++) { const x = right - j, up = ((right + 1) & 2) === 0, y = up ? S - 1 - vert : vert;
-        if (!fn[y][x] && i < all.length * 8) { m[y][x] = ((all[i >>> 3] >>> (7 - (i & 7))) & 1) === 1; i++; } } }
-    const MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x, y) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2, (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
-    const applica = (k) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (!fn[y][x] && MASK[k](x, y) === 0) m[y][x] = !m[y][x]; };
-    const penalita = () => { let p = 0;
-      const linee = (get) => { for (let a = 0; a < S; a++) { let run = 1; for (let b = 1; b <= S; b++) { if (b < S && get(a, b) === get(a, b - 1)) run++; else { if (run >= 5) p += run - 2; run = 1; } }
-        for (let b = 0; b + 10 < S + 4; b++) { const seq = [1, 0, 1, 1, 1, 0, 1].map(Boolean); const w = (k) => k < 0 || k >= S ? false : get(a, k);
-          let ok = true; for (let k = 0; k < 7; k++) if (w(b + k) !== seq[k]) { ok = false; break; }
-          if (ok && ((!w(b - 1) && !w(b - 2) && !w(b - 3) && !w(b - 4)) || (!w(b + 7) && !w(b + 8) && !w(b + 9) && !w(b + 10)))) p += 40; } } };
-      linee((a, b) => m[a][b]); linee((a, b) => m[b][a]);
-      for (let y = 0; y < S - 1; y++) for (let x = 0; x < S - 1; x++) { const c = m[y][x]; if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) p += 3; }
-      let dk = 0; m.forEach(r => r.forEach(c => { if (c) dk++; })); p += (Math.ceil(Math.abs(dk * 20 - S * S * 10) / (S * S)) - 1) * 10; return p; };
-    let best = 0, min = Infinity;
-    for (let k = 0; k < 8; k++) { applica(k); fmt(k); const p = penalita(); if (p < min) { min = p; best = k; } applica(k); }
-    applica(best); fmt(best);
-    return m;
-  }
-  function svg(text, px = 6) {
-    const m = make(text), S = m.length, q = 4, n = S + q * 2; let d = "";
-    m.forEach((r, y) => r.forEach((c, x) => { if (c) d += `M${x + q} ${y + q}h1v1h-1z`; }));
-    return `<svg viewBox="0 0 ${n} ${n}" width="${n * px}" height="${n * px}" shape-rendering="crispEdges" role="img" aria-label="Codice QR"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#101623"/></svg>`;
-  }
-  return { make, svg };
-})();
-
-/* ================= APP CITTADINO – PROTOTIPO 1.6 (Figma «Gestionale Comitato», layer «Proposte») =================
-   Inserito solo nella costruzione «App Cittadino Prototipo» (cittadini/build.py): l'App Cittadino per tutti non lo contiene.
-   Schermate ridisegnate sul progetto Figma: sezione 10 (H1 Home, H2 Partecipa, H3 Avvisi, H4 Profilo, menu a 5 voci),
-   sezione 1 (P1–P5 tessere), sezione 5 (A2–A7 attivazione), sezione 8 (E2–E4, F2–F3 cancellazione),
-   sezione 2 (V1–V6 consultazioni). Moduli, pagina Allerta e informativa restano quelli dell'App Cittadino.
-   Tessere: vere, collegate all'archivio 2.9.0 (tessera_attiva / tessera_stato / tessera_cancella).
-   Consultazioni: SOLO DIMOSTRATIVE, nessun voto viene inviato all'archivio. */
-Object.assign(P, {
-  tessera: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
-  partecipa: '<path d="m9 12 2 2 4-4"/><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"/><path d="M22 19H2"/>',
-  giornale: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
-  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-  cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
-  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 5L2 7"/>',
-  scudo: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>',
-  regola: '<path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M1 14h6"/><path d="M9 8h6"/><path d="M17 16h6"/>',
-  lucchetto: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  urna: '<path d="m9 12 2 2 4-4"/><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"/><path d="M22 19H2"/>',
-  invia: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
-  mappa: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
-});
-const LOGO_B = "logo-bianco.png";
-
-/* ---------- fascia «PROTOTIPO» ---------- */
-(function () {
-  const f = document.createElement("div"); f.className = "proto-f"; f.setAttribute("role", "note");
-  f.innerHTML = `<b>PROTOTIPO</b><span>versione di prova · non ufficiale</span>`;
-  document.body.prepend(f); document.body.classList.add("proto");
-})();
-
-/* ---------- pezzi comuni (stile Figma) ---------- */
-function protoNav(on) {
-  const it = [["home", "Home", "#home"], ["list", "Richieste", "#richieste"], ["partecipa", "Partecipa", "#partecipa"], ["giornale", "Avvisi", "#avvisi"], ["tessera", "Tessere", "#tessere"]];
-  const nuovi = avvisiNuovi();
-  return `<nav class="nav pn" aria-label="Menu">${it.map(([i, l, h]) => `<a href="${h}" class="${h === on ? "on" : ""}" ${h === on ? 'aria-current="page"' : ""}><span class="nav-i">${ic(i)}${h === "#avvisi" && nuovi && on !== "#avvisi" ? `<span class="dot" aria-label="${nuovi} nuovi"></span>` : ""}</span>${l}</a>`).join("")}</nav>`;
-}
-/* pagina: g = fondo grigio (#F6F7F9) come le voci del menu, altrimenti bianco come i passaggi */
-const pagina = (corpo, navOn, g) => { app.innerHTML = `<main class="scr ps${g ? " g" : ""}"><div class="pc">${corpo}</div>${navOn === false ? "" : protoNav(navOn)}</main>`; window.scrollTo(0, 0); };
-const titolo = (t, s) => `<div class="pzh"><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ""}</div>`;
-const testata = (t, s, back) => `<div class="pzt"><a class="pbk" href="${back}" aria-label="Indietro">${ic("back")}</a><div><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ""}</div></div>`;
-const sez = (t) => `<h2 class="psz">${esc(t)}</h2>`;
-const nota = (t, tono) => `<div class="pno${tono ? " " + tono : ""}">${t}</div>`;
-/* righe: { h: href | b: id pulsante, i: icona, bg/col: colori dell'icona, t, s, rosso, chev } */
-function righe(L) {
-  return `<div class="prc">${L.map(r => {
-    const tag = r.h ? `a href="${r.h}"` : `button type="button" id="${r.b}"`, fine = r.h ? "a" : "button";
-    return `<${tag} class="prr"><span class="pri" style="${r.sw ? "background:none;" : r.bg ? "background:" + r.bg + ";" : ""}${r.col ? "color:" + r.col : ""}">${r.sw ? `<i style="background:${r.sw}"></i>` : ic(r.i)}</span><span class="prt"><b${r.rosso ? ' class="ro"' : ""}>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}</span>${r.pill || ""}${r.chev === false ? "" : ic("next", "prch")}</${fine}>`;
-  }).join("")}</div>`;
-}
-const pill = (t, tono) => `<span class="ppl ${tono || ""}">${esc(t)}</span>`;
-const dati = (L) => `<div class="pdt">${L.filter(r => r[1] !== "" && r[1] != null).map(([k, v, raw]) => `<div><span>${esc(k)}</span>${raw ? v : `<b>${esc(v)}</b>`}</div>`).join("")}</div>`;
-const ricevuta = (L) => `<div class="prv">${L.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>`;
-const pFatto = (t, s, grigio) => `<div class="pok"><span class="pokc${grigio ? " gr" : ""}"><i>${ic("check")}</i></span><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ""}</div>`;
-const dIt = (d) => { const s = String(d || ""); const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + "/" + m[2] + "/" + m[1] : s.slice(0, 10); };
-const pOra = () => new Date().toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", " ·");
-const profilo = () => ls.get("profilo", {}) || {};
-
-/* ---------- tessere sul telefono ---------- */
-function telefonoId() { let d = ls.get("telefono", ""); if (!d) { const a = new Uint8Array(16); crypto.getRandomValues(a); d = "T" + Array.from(a, b => b.toString(16).padStart(2, "0")).join(""); ls.set("telefono", d); } return d; }
-const tessere = () => ls.get("tessere", []) || [];
-const salvaTessere = (l) => ls.set("tessere", l);
-const attiva = (t) => t && (t.stato === "Attiva" || t.stato === "Cancellazione richiesta");
-const tesAderente = () => tessere().find(t => t.tipo === "aderente" && attiva(t));
-async function pubblica(azione, dati) {
-  if (!API) throw new Error("Indirizzo dell'archivio mancante in config.js.");
-  let r;
-  try { r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action: azione, telefono: telefonoId() }, dati)) }).then(x => x.json()); }
-  catch (e) { const x = new Error("Connessione non disponibile: riprova quando sei in rete."); x.rete = true; throw x; }
-  if (!r || !r.ok) throw new Error((r && r.error) || "L'archivio non ha accettato la richiesta.");
-  return r;
-}
-async function aggiornaTessere() {
-  const l = tessere(); let cambio = false;
-  for (const t of l) { try { const r = await pubblica("tessera_stato", { codice: t.codice }); if (r.tessera.stato !== t.stato || r.tessera.qr !== t.qr) { Object.assign(t, r.tessera); cambio = true; } } catch (e) { } }
-  if (cambio) salvaTessere(l);
-  return cambio;
-}
-const TT = { aderente: { k: "ADERENTE", c: "ade", tit: "Tessera aderente", sw: "#8B1E1E", sub: "Assemblee, sportello e consultazioni", grande: "TESSERA ADERENTE" },
-             volontario: { k: "VOLONTARIO", c: "vol", tit: "Tessera volontario", sw: "#0B4D2E", sub: "Attività dell'Albo dei Volontari", grande: "TESSERA VOLONTARIO" } };
-const tt = (t) => TT[t.tipo] || TT.aderente;
-/* tessera «mini» 343×215 (Figma: Tessera/Aderente – mini, Tessera/Volontario – mini) */
-function carta(t, extra) {
-  const T = tt(t), chiusa = !attiva(t);
-  const riga = t.tipo === "volontario" ? "Albo dei Volontari · nell'Albo dal " + dIt(t.dal) : (t.zona ? "Zona " + t.zona + " · " : "") + "aderente dal " + dIt(t.dal);
-  return `<div class="tc ${T.c}${chiusa ? " chiusa" : ""}${extra ? " " + extra : ""}"><i class="tc-l"></i><i class="tc-g"></i>
-    <img class="tc-logo" src="${LOGO_B}" alt=""><span class="tc-k1">COMITATO TERRITORIALE</span><span class="tc-k2">Lavagnola &amp; limitrofi · Savona</span>
-    <span class="tc-tipo">${T.k}</span><b class="tc-cod">${esc(t.codice)}</b><span class="tc-n">${esc(t.nome)}</span><span class="tc-s">${esc(riga)}</span>
-    ${chiusa ? `<span class="tc-st">${esc(t.stato)}</span>` : ""}</div>`;
-}
-/* tessera grande con QR (Figma: Tessera/Aderente – dettaglio con QR) */
-function cartaQr(t) {
-  const T = tt(t);
-  return `<div class="tq ${T.c}"><i class="tc-l"></i><i class="tc-g"></i><i class="tq-n nl"></i><i class="tq-n nr"></i>
-    <div class="tq-h"><img src="${LOGO_B}" alt=""><span><b>COMITATO TERRITORIALE</b><small>Lavagnola – Santuario – Montemoro<br>Cantagalletto – Marmorassi · Savona</small></span></div>
-    <h2>${T.grande}</h2>
-    <div class="tq-r"><div><small>NOME</small><b>${esc(t.nome)}</b></div><div class="dx"><small>ZONA</small><b>${esc(t.zona || "—")}</b></div></div>
-    <div class="tq-r"><div><small>CODICE</small><b>${esc(t.codice)}</b></div></div>
-    <div class="tq-r"><div><small>${t.tipo === "volontario" ? "NELL'ALBO DAL" : "ADERENTE DAL"}</small><b>${esc(dIt(t.dal))}</b></div><div class="dx"><small>STATO</small><b>${esc(t.stato)}</b></div></div>
-    <p>${t.tipo === "volontario" ? "Mostra il QR al referente dell'attività." : "Mostra il QR allo sportello, in assemblea e al ritiro delle schede."} Il codice non contiene dati personali.</p>
-    <div class="tq-qr">${t.qr ? QR.svg(t.qr, 4) : ""}</div></div>`;
-}
-
-/* ================= H1 · Home ================= */
-function protoHome() {
-  const p = profilo(), nome = p.ricorda && p.nome ? String(p.nome).trim().split(/\s+/)[0] : "";
-  const ini = p.ricorda && p.nome ? String(p.nome).trim().split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase() : "";
-  const c = CONS.find(x => x.aperta), ade = tesAderente(), votato = c && votati()[c.id];
-  const sp = prossimiSportelli(1)[0];
-  const az = [["#modulo/segnalazione", "segnala", "Segnala un problema", "a1"], ["#modulo/proposte", "proposta", "Fai una proposta", "a2"], ["#modulo/rifiuti", "rifiuti", "Rifiuti e igiene", "a3"], ["#richieste", "list", "Tutte le richieste", "a4"]];
-  const av = (avvisiCache().avvisi || []).slice().sort((x, y) => (y.evidenza ? 1 : 0) - (x.evidenza ? 1 : 0) || String(y.dal || "").localeCompare(String(x.dal || "")))[0];
-  pagina(`<div class="phh"><div><h1>Ciao${nome ? " " + esc(nome) : ""}!</h1><p>Comitato Lavagnola &amp; limitrofi</p></div>
-      <a class="pbe" href="#avvisi" aria-label="Avvisi">${ic("bell")}${avvisiNuovi() ? '<i class="dot"></i>' : ""}</a><a class="pav" href="#profilo" aria-label="Profilo">${ini ? esc(ini) : ic("user")}</a></div>
-    <div class="pal-w"><a class="strip lv-nd" id="strip" href="#avvisi">${ic("meteo")}<span style="flex:1"><b>ALLERTA METEO · ZONA B</b><span>Lettura in corso…</span></span>${ic("next")}</a></div>
-    ${c && ade ? `<div class="pcons"><small>CONSULTAZIONE APERTA · SOLO ADERENTI</small><b>${esc(c.breve)}</b><span>Si vota fino al ${esc(c.fino)} con la tessera aderente</span>
-      <a href="#${votato ? "voto-ok/" + c.id : "consultazione/" + c.id}">${votato ? "Hai votato" : "Vota ora"}</a></div>` : ""}
-    ${sez("Cosa vuoi fare?")}
-    <div class="paz">${az.map(([h, i, t, k]) => `<a class="${k}" href="${h}"><span>${ic(i)}</span><b>${esc(t)}</b></a>`).join("")}</div>
-    ${sp ? `<a class="pspo" href="${MAPPA_SPORTELLO}" target="_blank" rel="noopener"><small>SPORTELLO DEL COMITATO · ${sp.recupero ? "NUOVA DATA" : "PROSSIMO APPUNTAMENTO"}</small>
-      <b>${esc(fmtG(sp.d, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, x => x.toUpperCase()))} · ${esc("ore " + (sp.ora || "17–18"))}</b><span>Ex 1ª Circoscrizione, Lavagnola · Come arrivare →</span></a>` : ""}
-    ${sez("Ultimi avvisi")}
-    ${righe([...(av ? [{ b: "h-av", i: "giornale", t: av.titolo, s: [av.tipo, av.dal ? "dal " + dIt(av.dal) : ""].filter(Boolean).join(" · ") }] : []),
-      { h: "#avvisi", i: "giornale", bg: "#F2F2F7", col: "#101623", t: "Tutti gli avvisi", s: "Allerta meteo e avvisi del Comitato" }])}
-    <p class="pver">App Cittadino <b>Prototipo</b> ${VERSIONE}</p>`, "#home", true);
-  const b = $("#h-av"); if (b) b.onclick = () => apriAvviso(av.id);
-  striscia();
-  avvisiScarica(false).then(() => { if (location.hash.replace("#", "") === "home" || !location.hash) { const n = avvisiNuovi(), a = $('.nav a[href="#avvisi"] .nav-i'); if (n && a && !a.querySelector(".dot")) a.insertAdjacentHTML("beforeend", `<span class="dot"></span>`); } });
-}
-
-/* ================= Richieste ================= */
-function protoRichieste() {
-  const l = ls.get("inviate", []) || [];
-  const nuove = ["segnalazione", "proposte", "rifiuti"].filter(k => FORMS[k]).map(k => ({ h: "#modulo/" + k, i: FORMS[k].ic, t: FORMS[k].tit, s: FORMS[k].sub }));
-  pagina(`${titolo("Richieste", "Segnalazioni, proposte e rifiuti inviati al Comitato")}
-    ${sez("Nuova richiesta")}${righe(nuove)}
-    ${sez("Le mie richieste")}
-    ${l.length ? righe(l.slice(0, 30).map(x => { const F = FORMS[x.tipo] || {}; return { i: F.ic || "list", t: x.ogg || x.nome || F.tit || "Richiesta", s: x.id + (x.t ? " · " + new Date(x.t).toLocaleDateString("it-IT") : ""), chev: false, b: "r-" + x.id }; }))
-      : `<div class="pvu"><span>${ic("list")}</span><b>Nessuna richiesta</b><p>Le richieste inviate da questo telefono compaiono qui con il loro numero.</p></div>`}
-    ${nota("Gli aggiornamenti del Comitato arrivano via e-mail. Questo elenco resta solo su questo telefono.")}`, "#richieste", true);
-}
-
-/* ================= H3 · Avvisi (con l'allerta) ================= */
-function protoAvvisi() {
-  pagina(`${titolo("Avvisi", "Allerta meteo e avvisi del Comitato")}
-    <div class="pal-w lungo"><a class="strip lv-nd" id="strip" href="#allerta">${ic("meteo")}<span style="flex:1"><b>ALLERTA METEO · ZONA B</b><span>Lettura in corso…</span></span>${ic("next")}</a></div>
-    ${righe([{ h: "#allerta", i: "meteo", bg: "#FFF7D9", col: "#B45309", t: "Allerta meteo e livelli", s: "ARPAL, Letimbro a Santuario, pioggia" }])}
-    ${sez("Dal Comitato")}<div id="pav">${listaAvvisi(avvisiCache())}</div>
-    ${nota("Gli avvisi restano disponibili anche senza rete. Con allerta arancione o rossa la voce Avvisi del menu mostra un pallino colorato.")}`, "#avvisi", true);
-  legaAvvisi(); striscia();
-  avvisiScarica(true).then(c => { const b = $("#pav"); if (b) { b.innerHTML = listaAvvisi(c); legaAvvisi(); } ls.set("avvisiVisti", (c.avvisi || []).map(a => a.id)); });
-  ls.set("avvisiVisti", (avvisiCache().avvisi || []).map(a => a.id));
-}
-function listaAvvisi(c) {
-  const L = (c.avvisi || []).slice().sort((x, y) => (y.evidenza ? 1 : 0) - (x.evidenza ? 1 : 0) || String(y.dal || "").localeCompare(String(x.dal || "")));
-  const sp = prossimiSportelli(1)[0];
-  const r = L.map(a => ({ b: "av-" + a.id, i: (AVV_COL[a.tipo] || AVV_COL.Altro)[2], t: a.titolo, s: [a.tipo || "Comitato", a.dal ? "dal " + dIt(a.dal) : ""].join(" · ") + (a.evidenza ? " · in evidenza" : "") }));
-  if (sp) r.push({ h: MAPPA_SPORTELLO, i: "cal", t: "Sportello del " + fmtG(sp.d, { day: "2-digit", month: "2-digit" }), s: "Sportello · ore " + (sp.ora || "17–18") + " · Ex 1ª Circoscrizione" });
-  return r.length ? righe(r) : `<div class="pvu"><span>${ic("giornale")}</span><b>Nessun avviso</b><p>In questo momento il Comitato non ha avvisi pubblicati.</p></div>`;
-}
-function legaAvvisi() { $$('#pav button[id^="av-"]').forEach(b => b.onclick = () => apriAvviso(b.id.slice(3))); }
-
-/* ================= H4 · Profilo (dall'avatar) ================= */
-function protoProfilo(sub) {
-  const p = profilo();
-  if (sub === "dati") {
-    pagina(`${testata("I miei dati", "Solo su questo telefono", "#profilo")}
-      <label class="psw"><span><b>Compila i moduli più in fretta</b><small>Ricorda nome, e-mail e telefono su questo telefono</small></span><span class="sw"><input type="checkbox" id="ric" ${p.ricorda ? "checked" : ""}><i></i></span></label>
-      <div id="dati" class="pfm" ${p.ricorda ? "" : "hidden"}>
-        <label>Nome e cognome<input class="pin" id="p_nome" autocomplete="name" value="${esc(p.nome || "")}"></label>
-        <label>E-mail<input class="pin" id="p_email" type="email" autocomplete="email" value="${esc(p.email || "")}"></label>
-        <label>Telefono<input class="pin" id="p_tel" type="tel" autocomplete="tel" value="${esc(p.telefono || "")}"></label></div>
-      ${nota("Servono anche per controllare i dati quando attivi una tessera: al Comitato non vengono inviati.")}
-      <button type="button" class="pbt po" id="canc">Cancella tutti i dati salvati su questo telefono</button>`, "", true);
-    const salva = () => { const q = { ricorda: $("#ric").checked, nome: $("#p_nome").value.trim(), email: $("#p_email").value.trim(), telefono: $("#p_tel").value.trim() }; if (!q.ricorda) q.nome = q.email = q.telefono = ""; ls.set("profilo", q); $("#dati").hidden = !q.ricorda; };
-    $("#ric").onchange = salva; ["#p_nome", "#p_email", "#p_tel"].forEach(s => $(s).oninput = salva);
-    $("#canc").onclick = () => { const o = modale(`<h2>Cancellare i dati?</h2><p class="sub">Vengono tolti da questo telefono profilo, bozze, richieste inviate e tessere. Le tessere si possono riattivare solo con un nuovo codice del Comitato.</p><button type="button" class="pbt pd" id="cs">Cancella</button><button type="button" class="pbt ps" id="cn">Annulla</button>`);
-      o.querySelector("#cn").onclick = chiudiModale; o.querySelector("#cs").onclick = () => { Object.keys(localStorage).filter(k => k.indexOf(LS) === 0).forEach(k => localStorage.removeItem(k)); chiudiModale(); location.hash = "#home"; }; };
-    return;
-  }
-  if (sub === "aiuto") {
-    const sp = prossimiSportelli(2);
-    pagina(`${testata("Aiuto e contatti", "Comitato Lavagnola & limitrofi", "#profilo")}
-      ${righe([{ h: MAPPA_SPORTELLO, i: "cal", t: "Sportello del Comitato", s: sp.length ? sp.map(x => fmtG(x.d, { weekday: "short", day: "numeric", month: "short" })).join(" · ") + " · ore 17–18" : "Secondo e ultimo martedì, ore 17–18" },
-        { h: "mailto:" + EMAIL, i: "mail", t: "Scrivi al Comitato", s: EMAIL }, { h: "tel:112", i: "tel", bg: "#FEF2F2", col: "#C0262D", t: "Emergenze: 112", s: "Pericolo per persone o cose" }])}`, "", true);
-    return;
-  }
-  if (sub === "installa") { pagina(`${testata("Installa l'app", "Aggiungi l'icona alla schermata Home", "#profilo")}${boxInstalla() || nota("L'app è già installata su questo telefono.")}`, "", true); legaInstalla(app); return; }
-  if (sub === "notifiche") { pagina(`${testata("Notifiche", "Allerta, avvisi e consultazioni", "#profilo")}${nota("<b>Prototipo.</b> Le notifiche sul telefono arriveranno nella versione definitiva. Per ora il pallino sulla voce Avvisi del menu segnala gli avvisi nuovi.")}`, "", true); return; }
-  pagina(`${testata("Profilo", (p.ricorda && p.nome ? p.nome + " · " : "") + "solo su questo telefono", "#home")}
-    ${righe([{ h: "#profilo/dati", i: "user", t: "I miei dati", s: "Nome, e-mail e telefono per compilare i moduli" }, { h: "#profilo/notifiche", i: "bell", t: "Notifiche", s: "Allerta, avvisi e consultazioni" }])}
-    ${sez("Informazioni")}
-    ${righe([{ b: "pr-inf", i: "scudo", t: "Privacy e informativa", s: "Come il Comitato tratta i tuoi dati" }, { h: "#profilo/aiuto", i: "info", t: "Aiuto e contatti", s: "Sportello, e-mail e numeri utili" }, { h: "#profilo/installa", i: "regola", t: "Installa l'app", s: "Aggiungi l'icona alla schermata Home" }])}
-    ${nota("Le tessere non sono più qui: hanno una voce propria nel menu («Tessere»). App Cittadino Prototipo " + VERSIONE + ".")}`, "", true);
-  $("#pr-inf").onclick = informativaCompleta;
-}
-
-/* ================= P1 · Le mie tessere / A2 vuoto ================= */
-function scrTessere() {
-  const l = tessere();
-  if (!l.length) {
-    pagina(`${testata("Le mie tessere", "Tessere", "#home")}
-      <div class="pvu tr"><span class="rs">${ic("adesione")}</span><b>Non hai ancora una tessera</b><p>La tessera del Comitato vive in questa app e funziona anche senza rete.</p></div>
-      <a class="pbt pb" href="#tessera-aggiungi">Scrivi il codice</a>
-      ${sez("Dove trovo il codice di attivazione?")}
-      ${righe([{ i: "doc", bg: "#F6F7F9", col: "#101623", t: "Sulla ricevuta di adesione", s: "Consegnata allo sportello o arrivata via e-mail", chev: false, b: "x1" }, { i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Volontari dell'Albo", s: "Codice di attivazione nella conferma di iscrizione all'Albo", chev: false, b: "x2" }])}`, "#tessere");
-    return;
-  }
-  const ord = l.map((t, i) => [t, i]).sort((a, b) => (a[0].tipo === "aderente") - (b[0].tipo === "aderente"));   // l'aderente davanti
-  pagina(`${testata("Le mie tessere", "Tessere", "#home")}
-    <div class="tstack">${ord.map(([t, i]) => `<a href="#tessera/${i}" aria-label="${esc(tt(t).tit)}">${carta(t)}</a>`).join("")}</div>
-    ${righe(l.map((t, i) => ({ h: "#tessera/" + i, sw: tt(t).sw, t: tt(t).tit, s: attiva(t) ? (t.stato === "Attiva" ? tt(t).sub : "Cancellazione richiesta") : t.stato })))}
-    <a class="pbt po" href="#tessera-aggiungi">Aggiungi una tessera</a>
-    ${nota("Le tessere non scadono: valgono finché resti iscritta/o. Funzionano anche senza rete.")}`, "#tessere");
-  aggiornaTessere().then(c => { if (c && location.hash === "#tessere") scrTessere(); });
-}
-
-/* ================= P2 / P3 · Tessera ================= */
-function scrTessera(i) {
-  const l = tessere(), t = l[+i]; if (!t) { location.hash = "#tessere"; return; }
-  const T = tt(t), vol = t.tipo === "volontario", ok = attiva(t);
-  const stato = t.stato === "Attiva" ? pill("Attiva", "v") : t.stato === "Cancellazione richiesta" ? pill("Cancellazione richiesta", "a") : pill(t.stato, "r");
-  pagina(`${testata(T.tit, "Comitato Lavagnola & limitrofi", "#tessere")}
-    ${carta(t)}
-    ${ok ? `<div class="pzq"><p>${vol ? "Mostra questo codice al referente dell'attività" : "Mostra questo codice allo sportello, in assemblea e al ritiro delle schede"}</p>
-      <div class="pzq-c">${t.qr ? QR.svg(t.qr, 4) : ""}</div><b>${esc(t.codice)}</b><a class="pbt ps" href="#tessera-qr/${i}">Schermo intero</a></div>`
-      : `<div class="prev"><b>Tessera ${esc(String(t.stato).toLowerCase())}</b><p>${t.stato === "Revocata" ? "Il Direttivo ha revocato la tessera. Il QR non è più valido." : "La tessera non è più valida e il QR non funziona più."}</p><small>Se pensi sia un errore, scrivi al Comitato.</small></div>`}
-    ${sez("Dati della tessera")}
-    ${dati([["Intestataria/o", t.nome], ["Tipo", vol ? "Albo dei Volontari" : "Aderente al Comitato"], ["Zona", t.zona], [vol ? "Nell'Albo dal" : "Aderente dal", dIt(t.dal)], ["Stato", stato, true], ["Validità", ok ? (vol ? "Finché resti nell'Albo" : "Finché resti iscritta/o") : "Tessera non più valida"]])}
-    ${t.stato === "Cancellazione richiesta" ? nota("Hai chiesto la cancellazione: il Segretario la registra e ti scrive. Fino ad allora la tessera resta valida.", "am") : nota(vol ? "Non dà diritto di voto. I minorenni partecipano alle attività con un adulto di riferimento." : "Con questa tessera partecipi e voti in assemblea e nelle consultazioni degli aderenti.")}
-    ${sez("Azioni")}
-    ${t.stato === "Attiva" ? righe([vol ? { h: "#modulo/albo", i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Cambia le mie disponibilità", s: "Ambiti, giorni e zona" } : null,
-        { h: "#lascia/" + i, i: "close", bg: "#FEF2F2", col: "#C0262D", rosso: true, t: vol ? "Cancella l'iscrizione all'Albo" : "Cancella la mia adesione", s: vol ? "In ogni momento, con effetto immediato" : "Recesso dal Comitato, in ogni momento" }].filter(Boolean))
-      : righe([{ b: "t-tog", i: "close", bg: "#F6F7F9", col: "#101623", t: "Togli la tessera da questo telefono", s: "Resta nell'archivio del Comitato" }])}`, "#tessere", true);
-  const tg = $("#t-tog"); if (tg) tg.onclick = () => { salvaTessere(l.filter((_, j) => j !== +i)); location.hash = "#tessere"; };
-  if (navigator.onLine) pubblica("tessera_stato", { codice: t.codice }).then(r => { if (r.tessera.stato !== t.stato) { Object.assign(t, r.tessera); salvaTessere(l); if (location.hash === "#tessera/" + i) scrTessera(i); } }).catch(() => { });
-}
-/* P4 / P5 · QR a schermo intero */
-function scrTesseraQr(i) {
-  const t = tessere()[+i]; if (!t || !attiva(t)) { location.hash = "#tessere"; return; }
-  app.innerHTML = `<main class="scr pqf"><div class="pc"><a class="pqf-x" href="#tessera/${i}">Chiudi</a>${cartaQr(t)}<p class="pqf-l">${ic("info")} Luminosità al massimo finché resti qui</p></div></main>`;
-  window.scrollTo(0, 0);
-  try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => { }); } catch (e) { }
-}
-
-/* ================= A3–A7 · Attiva la tessera ================= */
-let ATT = null;   // { codice, tessera, errore }
-function scrTesseraAggiungi() {
-  pagina(`${testata("Attiva la tessera", "Passo 1 di 3 · codice", tessere().length ? "#tessere" : "#tessere")}
-    <label class="pcl">Codice di attivazione<input class="pcode" id="att" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="14" value="${esc(ATT && ATT.codice || "")}"></label>
-    <p class="perr" id="att-e" ${ATT && ATT.errore ? "" : "hidden"}>${esc(ATT && ATT.errore || "")}</p>
-    <p class="phint">Lo trovi sulla ricevuta: 12 lettere e numeri. Non è il codice della tessera (LAV-… o VOL-…), che invece si mostra a schermo.</p>
-    <button type="button" class="pbt pb" id="att-ok" disabled>Continua</button>
-    ${ATT && ATT.errore ? `<a class="pbt ps" href="#profilo/aiuto">Chiedi aiuto allo sportello</a>${nota("Dopo troppi tentativi sbagliati l'attivazione si blocca per qualche minuto.", "am")}` : ""}`, false);
-  const inp = $("#att"), b = $("#att-ok");
-  const fmt = () => { const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); inp.value = v.replace(/(.{4})(?=.)/g, "$1-"); b.disabled = v.length !== 12; inp.classList.toggle("ko", !!(ATT && ATT.errore)); };
-  inp.oninput = () => { if (ATT) ATT.errore = ""; $("#att-e").hidden = true; inp.classList.remove("ko"); fmt(); };
-  fmt(); inp.focus();
-  b.onclick = () => { ATT = { codice: inp.value, tessera: null, errore: "" }; scrControllo(); };
-}
-async function scrControllo() {
-  const step = (s, t) => `<div class="pst ${s}"><i>${s === "ok" ? "✓" : s === "on" ? "…" : ""}</i><span>${esc(t)}</span></div>`;
-  const disegna = (a, b) => pagina(`${testata("Attiva la tessera", "Passo 2 di 3 · controllo", "#tessera-aggiungi")}
-    <div class="pchk"><span class="spin2"></span><h1>Sto controllando il codice…</h1><p>Ci vogliono pochi secondi.</p></div>
-    <div class="pstl">${step(a, "Codice di attivazione valido")}${step(b, "Confronto con i tuoi dati salvati")}${step("", "Salvataggio della tessera sul telefono")}</div>
-    ${nota("Il codice di attivazione viene controllato dall'archivio del Comitato: i dati del tuo profilo restano su questo telefono.")}`, false);
-  disegna("on", "");
-  try {
-    const r = await pubblica("tessera_attiva", { attivazione: ATT.codice.replace(/-/g, "") });
-    ATT.tessera = r.tessera; disegna("ok", "on");
-    setTimeout(scrConfermaDati, 900);
-  } catch (e) { ATT.errore = e.message; location.hash === "#tessera-aggiungi" ? scrTesseraAggiungi() : (location.hash = "#tessera-aggiungi"); }
-}
-function scrConfermaDati() {
-  const t = ATT && ATT.tessera; if (!t) { location.hash = "#tessera-aggiungi"; return; }
-  const p = profilo(), norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
-  const coincide = p.nome && norm(p.nome) === norm(t.nome);
-  pagina(`${testata("Attiva la tessera", "Passo 3 di 3 · conferma", "#tessera-aggiungi")}
-    <label class="pcl">Tessera trovata<span class="pcode si">${esc(t.codice)}</span></label>
-    ${sez("Controllo con i tuoi dati")}
-    ${righe([{ i: "user", t: "Nome e cognome", s: t.nome, chev: false, b: "c1", pill: coincide ? pill("coincide", "v") : pill(p.nome ? "diverso" : "da controllare", "a") },
-      { i: "loc", t: "Zona", s: t.zona || "—", chev: false, b: "c2", pill: pill("dalla tessera", "g") },
-      { i: "tessera", t: tt(t).tit, s: (t.tipo === "volontario" ? "Nell'Albo dal " : "Aderente dal ") + dIt(t.dal), chev: false, b: "c3" }])}
-    ${nota("La tessera è collegata solo a questo telefono. I tuoi dati restano qui: al Comitato non arrivano.", "vd")}
-    <button type="button" class="pbt pb" id="c-si">Salva la tessera</button>
-    <button type="button" class="pbt ps" id="c-no">Non sono io / annulla</button>`, false);
-  $("#c-si").onclick = () => { const l = tessere().filter(x => x.codice !== t.codice); l.push(t); salvaTessere(l); scrPronta(l.length - 1); };
-  $("#c-no").onclick = () => { const o = modale(`<h2>Non è la tua tessera?</h2><p class="sub">La tessera non viene salvata su questo telefono. Il codice di attivazione però è già stato usato: avvisa il Comitato, che ti darà un nuovo codice.</p><a class="pbt pb" href="mailto:${EMAIL}?subject=Tessera%20${encodeURIComponent(t.codice)}">Scrivi al Comitato</a><button type="button" class="pbt ps" id="nn">Chiudi</button>`);
-    o.querySelector("#nn").onclick = () => { chiudiModale(); ATT = null; location.hash = "#tessere"; }; };
-}
-function scrPronta(i) {
-  const t = tessere()[i]; ATT = null;
-  pagina(`${pFatto("La tua tessera è pronta", "La trovi nella voce Tessere del menu.")}${carta(t)}<a class="pbt pb" href="#tessera/${i}">Vedi la tessera</a>`, "#tessere");
-}
-
-/* ================= E2–E4 / F2–F3 · Cancellazione ================= */
-function scrLascia(i) {
-  const t = tessere()[+i]; if (!t || t.stato !== "Attiva") { location.hash = "#tessere"; return; }
-  const vol = t.tipo === "volontario";
-  const voci = vol ? [["x", "Non ricevi più gli inviti alle attività di volontariato"], ["x", "La tessera " + t.codice + " viene disattivata subito"], ["v", "La tessera aderente, se ce l'hai, resta attiva"], ["v", "Puoi chiedere l'attestato delle attività svolte"], ["v", "Puoi iscriverti di nuovo quando vuoi"]]
-    : [["x", "Non voti più in assemblea e nelle consultazioni degli aderenti"], ["x", "Esci dall'elenco degli aderenti: la tessera " + t.codice + " viene disattivata"], ["v", "La tessera volontario, se ce l'hai, resta attiva"], ["v", "Le segnalazioni e le proposte che hai inviato restano"], ["v", "Puoi aderire di nuovo quando vuoi"]];
-  const MOT = ["Cambio zona", "Poco tempo", "Non mi interessa più", "Altro"];
-  pagina(`${testata(vol ? "Lasciare l'Albo" : "Lasciare il Comitato", vol ? "Albo dei Volontari" : "Cancellazione dell'adesione", "#tessera/" + i)}
-    <div class="plh"><span>${ic(vol ? "volontari" : "adesione")}</span><h1>${vol ? "Vuoi cancellarti dall'Albo?" : "Vuoi cancellare la tua adesione?"}</h1><p>Puoi farlo in ogni momento. Ecco cosa cambia:</p></div>
-    <div class="pcs">${voci.map(([k, v]) => `<div><i class="${k}">${k === "x" ? "✕" : "✓"}</i><span>${esc(v)}</span></div>`).join("")}</div>
-    <div><p class="pcl" style="margin:0 0 8px">Vuoi dirci perché? (facoltativo)</p><div class="pch">${MOT.map(m => `<button type="button" aria-pressed="false">${m}</button>`).join("")}</div></div>
-    <label class="pck"><input type="checkbox" id="lt"><i>✓</i><span>Ho letto cosa succede e voglio ${vol ? "lasciare l'Albo" : "lasciare il Comitato"}</span></label>
-    <button type="button" class="pbt pd" id="l-ok" disabled>${vol ? "Cancella l'iscrizione all'Albo" : "Continua"}</button>
-    <a class="pbt ps" href="#tessera/${i}">${vol ? "Annulla" : "Annulla, resto aderente"}</a>`, false);
-  let mot = "";
-  $$(".pch button").forEach(b => b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; $$(".pch button").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on ? "true" : "false"); mot = on ? b.textContent : ""; });
-  $("#lt").onchange = () => { $("#l-ok").disabled = !$("#lt").checked; };
-  const invia = async (btn) => {
-    btn.disabled = true; btn.textContent = "Invio in corso…";
-    try { const r = await pubblica("tessera_cancella", { codice: t.codice, motivo: mot }); const l = tessere(); Object.assign(l[+i], r.tessera); salvaTessere(l); ls.set("ultimaRicevuta", { i: +i, ric: r.ricevuta, t: pOra() }); chiudiModale(); location.hash = "#lasciato/" + i; }
-    catch (e) { chiudiModale(); toast(e.rete ? "Senza rete: la richiesta non è partita. Riprova quando sei connessa/o." : e.message); const b = $("#l-ok"); if (b) { b.disabled = false; b.textContent = vol ? "Cancella l'iscrizione all'Albo" : "Continua"; } }
-  };
-  $("#l-ok").onclick = () => {
-    if (vol) { invia($("#l-ok")); return; }
-    const o = modale(`<div class="pfg"><i class="pfg-m"></i><h2>Confermi la cancellazione?</h2>${ricevuta([["Adesione", "Comitato Lavagnola & limitrofi"], ["Tessera", t.codice], ["Aderente dal", dIt(t.dal)]])}
-      <p>La richiesta arriva al Segretario, che ti toglie dall'elenco degli aderenti e ne informa il Comune.</p>
-      <button type="button" class="pbt pd" id="e-si">Sì, cancella la mia adesione</button><button type="button" class="pbt ps" id="e-no">Annulla</button></div>`);
-    o.classList.add("pfoglio"); o.querySelector("#e-no").onclick = chiudiModale; o.querySelector("#e-si").onclick = (e) => invia(e.target);
-  };
-}
-function scrLasciato(i) {
-  const t = tessere()[+i], r = ls.get("ultimaRicevuta", {}) || {}; if (!t) { location.hash = "#tessere"; return; }
-  if (t.tipo === "volontario")
-    pagina(`${pFatto("Non sei più nell'Albo dei Volontari", "Grazie per l'aiuto che hai dato al quartiere.", true)}
-      ${ricevuta([["Cancellata il", r.t || pOra()], ["Ricevuta", r.ric || "—"], ["Tessera", t.codice + " · disattivata"]])}
-      <a class="pbt po" href="mailto:${EMAIL}?subject=Attestato%20attivit%C3%A0%20volontario%20${encodeURIComponent(t.codice)}">Chiedi l'attestato delle attività</a>
-      <a class="pbt pb" href="#tessere">Vai alle mie tessere</a>`, "#tessere");
-  else
-    pagina(`${pFatto("Richiesta di cancellazione inviata", "Ti arriverà una conferma via e-mail quando il Segretario l'avrà registrata.", true)}
-      ${ricevuta([["Numero", r.ric || "—"], ["Inviata il", r.t || pOra()], ["Tessera", t.codice], ["Stato", "In registrazione"]])}
-      ${nota("Hai cambiato idea? Puoi aderire di nuovo in ogni momento con la dichiarazione di adesione.")}
-      <a class="pbt pb" href="#tessere">Vai alle mie tessere</a>`, "#tessere");
-}
-
-/* ================= H2 · Partecipa  e  V1–V6 · consultazioni (DIMOSTRATIVE) ================= */
-const CONS = [
-  { id: "C1", breve: "Area cani nei giardini del Santuario: sei favorevole?", tit: "Vuoi che il Comitato chieda al Comune un'area cani recintata nei giardini del Santuario?", corto: "Area cani al Santuario", fino: "20/12", chiude: "Chiude il 20 dicembre, ore 20", aperta: true,
-    desc: "Proposta emersa nell'assemblea di novembre. Una scheda per aderente.", opz: ["Sì", "No", "Scheda bianca"] },
-  { id: "C2", tit: "Orari dello sportello del sabato", fino: "12/12", aperta: false, voti: 168, perc: 38, ris: [["Sì", 104], ["No", 52], ["Scheda bianca", 12]], chiusa: "Chiusa il 12 dicembre 2026, ore 20" },
-];
-const votati = () => ls.get("votati", {}) || {};
-const demo = () => nota("<b>Dimostrazione.</b> Le consultazioni del prototipo sono di esempio: il voto resta su questo telefono e non viene inviato al Comitato.", "vi");
-function scrPartecipa() {
-  const ade = tesAderente(), vol = tessere().find(t => t.tipo === "volontario" && attiva(t)), c = CONS.find(x => x.aperta);
-  const ia = ade ? tessere().indexOf(ade) : -1, iv = vol ? tessere().indexOf(vol) : -1;
-  pagina(`${titolo("Partecipa", "Consultazioni, adesione al Comitato e volontariato")}
-    ${sez("Consultazioni")}
-    ${righe([{ h: "#consultazioni", i: "urna", t: c ? c.corto : "Nessuna consultazione aperta", s: c ? (votati()[c.id] ? "Hai votato · risultati dal " + c.fino : "Aperta · si vota fino al " + c.fino) : "" },
-      { h: "#consultazioni", i: "list", bg: "#F2F2F7", col: "#101623", t: "Consultazioni concluse", s: CONS.filter(x => !x.aperta).length + " risultati pubblicati" }])}
-    ${nota("Per votare serve la tessera aderente attiva. Il voto è segreto: il Comitato sa chi ha ritirato la scheda, non cosa ha votato.")}
-    ${sez("Fai parte del Comitato")}
-    ${righe([ade ? { h: "#tessera/" + ia, i: "adesione", t: "Sei aderente", s: "Tessera " + ade.codice + " · dal " + dIt(ade.dal) } : { h: "#modulo/adesione", i: "adesione", t: "Aderisci al Comitato", s: "Dichiarazione di adesione: poi ricevi la tessera" },
-      vol ? { h: "#tessera/" + iv, i: "volontari", t: "Sei nell'Albo dei Volontari", s: "Tessera " + vol.codice } : { h: "#modulo/albo", i: "volontari", t: "Albo dei Volontari", s: "Dai una mano al quartiere: verde, pulizia, eventi" },
-      { h: "#avvisi", i: "cal", t: "Assemblee e incontri", s: "Date e luoghi negli avvisi del Comitato" }])}`, "#partecipa", true);
-}
-function passi(n) { return `<div class="pps">${["1. Ritira", "2. Vota", "3. Conferma"].map((t, k) => `<div class="${k < n ? "on" : ""}"><i></i><span>${t}</span></div>`).join("")}</div>`; }
-function scrConsultazioni() {
-  const ade = tesAderente(), v = votati();
-  pagina(`<div class="pzh"><small class="pki">SOLO PER GLI ADERENTI</small><h1>Consultazioni</h1></div>
-    ${ade ? `<div class="pts"><i></i><span>Tessera aderente ${esc(ade.codice)} attiva</span></div>` : `<div class="pts no"><i></i><span>Nessuna tessera aderente su questo telefono</span></div>`}
-    ${demo()}
-    ${sez("In corso")}
-    ${CONS.filter(c => c.aperta).map(c => `<div class="pcc"><div class="pcc-p">${v[c.id] ? pill("Hai già votato", "vi") : pill("Aperta", "v")}${pill(c.chiude, "g")}</div><b>${esc(c.tit)}</b><p>${esc(c.desc)}</p>
-      ${v[c.id] ? `<a class="pbt po" href="#voto-ok/${c.id}">Vedi la ricevuta</a>` : ade ? `<a class="pbt pb" href="#consultazione/${c.id}">Ritira la scheda</a>` : `<a class="pbt ps" href="#tessere">Aggiungi la tessera aderente</a>`}</div>`).join("")}
-    ${sez("Concluse")}
-    ${righe(CONS.filter(c => !c.aperta).map(c => ({ h: "#risultati/" + c.id, i: "check", bg: "#F6F7F9", col: "#101623", t: c.tit, s: "Chiusa il " + c.fino + " · " + c.voti + " voti", pill: `<span class="prl">Risultati</span>` })))}`, "#partecipa");
-}
-function scrConsultazione(id) {
-  const c = CONS.find(x => x.id === id); if (!c || !c.aperta) { location.hash = "#consultazioni"; return; }
-  if (votati()[id]) { location.hash = "#voto-ok/" + id; return; }
-  const ade = tesAderente();
-  pagina(`${testata("Consultazione", c.chiude, "#consultazioni")}${passi(1)}
-    <div class="pqs"><small>QUESITO</small><b>${esc(c.tit)}</b></div>
-    ${sez("Come funziona il voto segreto")}
-    ${righe([{ i: "adesione", bg: "#FDF0EF", col: "#8B1E1E", t: "1 · Ritiri la scheda", s: "Mostri la tessera: il Comitato segna che hai ritirato la scheda, una sola volta.", chev: false, b: "s1" },
-      { i: "lucchetto", bg: "#F5F3FF", col: "#6D28D9", t: "2 · Ricevi un gettone anonimo", s: "Il Comitato lo convalida senza poterlo leggere.", chev: false, b: "s2" },
-      { i: "invia", bg: "#ECFDF3", col: "#0F6B3A", t: "3 · Voti con il gettone", s: "Il voto arriva nell'urna senza nome. Nessuno può collegarlo a te.", chev: false, b: "s3" }])}
-    ${demo()}
-    ${ade ? `<a class="pbt pb" href="#scheda/${id}">Ritira la scheda con la tessera</a>` : `<a class="pbt ps" href="#tessere">Serve la tessera aderente</a>`}
-    <p class="phint" style="text-align:center">Non usi l'app? Puoi votare allo sportello con la tessera.</p>`, "#partecipa");
-}
-function scrScheda(id) {
-  const c = CONS.find(x => x.id === id); if (!c || !c.aperta || !tesAderente()) { location.hash = "#consultazioni"; return; }
-  if (votati()[id]) { location.hash = "#voto-ok/" + id; return; }
-  pagina(`${testata("Scheda di voto", "Scheda anonima · gettone convalidato", "#consultazione/" + id)}${passi(2)}
-    <div class="psh"><div class="psh-h"><small>SCHEDA N. ••••</small>${pill("Anonima", "vi")}</div><b>${esc(c.tit)}</b>
-      ${c.opz.map(o => `<button type="button" class="pop" aria-pressed="false" data-v="${esc(o)}"><i></i><span>${esc(o)}</span></button>`).join("")}</div>
-    ${nota("Prima di confermare puoi cambiare scelta. Dopo la conferma il voto non si può più modificare.", "am")}
-    <button type="button" class="pbt pb" id="v-ok" disabled>Conferma il voto</button>`, "#partecipa");
-  let scelta = "";
-  $$(".pop").forEach(b => b.onclick = () => { scelta = b.dataset.v; $$(".pop").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); $("#v-ok").disabled = false; });
-  $("#v-ok").onclick = () => {
-    const o = modale(`<div class="pfg"><i class="pfg-m"></i><h2>Conferma il tuo voto</h2><span class="pfid">${ic("lucchetto")}</span><p style="text-align:center">Nella versione definitiva qui si usa lo sblocco del telefono (Face ID, impronta o PIN).</p>
-      <div class="pchoice"><span>La tua scelta</span><b>${esc(scelta)}</b></div>
-      <button type="button" class="pbt pb" id="vs">Conferma</button><button type="button" class="pbt ps" id="vn">Annulla</button></div>`);
-    o.classList.add("pfoglio"); o.querySelector("#vn").onclick = chiudiModale;
-    o.querySelector("#vs").onclick = () => { const a = new Uint8Array(4); crypto.getRandomValues(a); const cod = Array.from(a, b => b.toString(16).padStart(2, "0")).join("").toUpperCase().replace(/(.{4})/, "$1-");
-      const v = votati(); v[id] = { t: pOra(), cod }; ls.set("votati", v); chiudiModale(); location.hash = "#voto-ok/" + id; };
-  };
-}
-function scrVotoOk(id) {
-  const c = CONS.find(x => x.id === id), v = votati()[id]; if (!c || !v) { location.hash = "#consultazioni"; return; }
-  pagina(`${passi(3)}${pFatto("Voto consegnato", "Grazie per aver partecipato.")}
-    ${ricevuta([["Consultazione", c.corto], ["Confermato il", v.t.split(" · ")[0]], ["Codice ricevuta", v.cod], ["Risultati", "dal " + c.fino + " ore 20:00"]])}
-    ${nota("Il voto entra nell'urna mescolato agli altri e senza orario. Con il codice ricevuta controlli che sia stato contato: non dice cosa hai votato.", "vd")}
-    ${demo()}
-    <a class="pbt po" href="#consultazioni">Torna alle consultazioni</a>`, "#partecipa");
-}
-function scrRisultati(id) {
-  const c = CONS.find(x => x.id === id); if (!c || c.aperta) { location.hash = "#consultazioni"; return; }
-  const tot = c.ris.reduce((a, r) => a + r[1], 0);
-  pagina(`${testata("Risultati", c.chiusa, "#consultazioni")}<div class="pqs"><b>${esc(c.tit)}</b></div>
-    <div class="pnum"><div><b>${c.voti}</b><small>voti validi</small></div><div><b>${c.perc}%</b><small>degli aderenti</small></div><div><b>0</b><small>contestazioni</small></div></div>
-    <div class="pbar">${c.ris.map(([k, n], j) => { const pc = Math.round(n * 100 / tot); return `<div><p><span>${esc(k)}</span><b>${pc}% · ${n}</b></p><i><em style="width:${pc}%;background:${["#6D28D9", "#9CA3AF", "#E5E7EB"][j]}"></em></i></div>`; }).join("")}</div>
-    ${nota("Schede ritirate " + c.voti + " = voti nell'urna " + c.voti + ". Il conteggio torna.", "vd")}
-    <p class="phint">Esito consultivo: il Direttivo lo usa come indicazione degli aderenti.</p>${demo()}`, "#partecipa");
-}
-
-/* la barra in fondo delle schermate dell'App Cittadino (moduli, allerta…) diventa quella nuova */
-const navMap = { "#inviate": "#richieste", "#allerta": "#avvisi", "#profilo": "", "#home": "#home" };
-function protoNavFix() {
-  const n = $(".nav:not(.pn)"); if (!n) return;
-  const on = n.querySelector("a.on"), h = on ? on.getAttribute("href") : "";
-  const w = document.createElement("div"); w.innerHTML = protoNav(h in navMap ? navMap[h] : h); n.replaceWith(w.firstElementChild);
-}
-new MutationObserver(() => protoNavFix()).observe(app, { childList: true, subtree: true });
-
-function protoRoute(a, b) {
-  const R = { home: protoHome, "": protoHome, richieste: protoRichieste, inviate: protoRichieste, partecipa: scrPartecipa, consultazioni: scrConsultazioni,
-    consultazione: () => scrConsultazione(b), scheda: () => scrScheda(b), "voto-ok": () => scrVotoOk(b), risultati: () => scrRisultati(b),
-    avvisi: protoAvvisi, profilo: () => protoProfilo(b), tessere: scrTessere, "tessera-aggiungi": scrTesseraAggiungi, tessera: () => scrTessera(b),
-    "tessera-qr": () => scrTesseraQr(b), lascia: () => scrLascia(b), lasciato: () => scrLasciato(b) };
-  if (!R[a]) return false;
-  R[a](); return true;
-}
-/* ================= fine PROTOTIPO ================= */
-
 function route() {
   chiudiModale();
   const h = PORT ? HASH : location.hash.replace(/^#/, "");
@@ -1561,7 +1237,6 @@ function route() {
   app.classList.toggle("modpc", PORT && /^modulo\//.test(h || ""));
   if (PORT && (!h || ["home", "inviate", "allerta", "benvenuto"].includes(h))) { scrPortale(); return; }
   if (PORT && h === "profilo") { scrPortale(); informativaCompleta(); return; }
-  { const [pa, pb] = (h || "").split("/"); if (h || ls.get("visto") || standalone()) { if (protoRoute(pa || "home", pb)) return; } }
   if (!h) { if (!ls.get("visto") && !standalone()) scrBenvenuto(); else scrHome(); return; }
   const [a, b, c] = h.split("/");
   if (a === "home") scrHome();
@@ -1571,6 +1246,8 @@ function route() {
   else if (a === "inviate") scrInviate();
   else if (a === "allerta") scrAllerta();
   else if (a === "avvisi") scrAvvisi();
+  else if (SPER && a === "criticita" && !PORT) scrCriticita();
+  else if (SPER && a === "criticita-ok" && !PORT) scrCrtOk();
   else if (a === "profilo") scrProfilo();
   else scrHome();
 }
