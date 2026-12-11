@@ -1,11 +1,19 @@
-APP CITTADINO SPERIMENTALE 1.5 – Comitato Lavagnola & limitrofi
+APP CITTADINO – PROTOTIPO 1.6 – Comitato Lavagnola & limitrofi
 
-Versione DI PROVA: stesse funzioni dell'App Cittadino più la segnalazione delle criticità sul territorio
-durante gli eventi di allerta aperti dal Comitato (modalità evento, riquadro rosso in Home).
-Da dare solo a chi partecipa alle prove (volontari, Direttivo, ente), non a tutti i cittadini.
-Le criticità inviate da qui sono le uniche accettate dall'archivio: l'App Cittadino per tutti non le ha.
+VERSIONE DI PROVA, NON UFFICIALE. Fascia arancione «PROTOTIPO» su ogni schermata, icona con la scritta PROTOTIPO,
+nome sul telefono «Cittadino Prototipo». Dati sul telefono separati da quelli dell'App Cittadino.
+Da dare solo a chi prova la nuova app (Direttivo, qualche aderente e volontario), non a tutti i cittadini.
 
-Pubblicazione: GitHub Pages, repository SEPARATO da quello dell'App Cittadino (es. «app-cittadino-sperimentale»),
-ramo main, cartella / (root). Caricare TUTTI i file di questa cartella.
-Icona con la fascia arancione «PROVA», nome sul telefono «Cittadino Prova»: si distingue dall'app per tutti.
-Dati sul telefono separati da quelli dell'App Cittadino (bozze, profilo, inviate).
+Cosa contiene (progetto Figma, layer «Proposte», sezioni 1–10):
+- menu a 5 voci: Home · Richieste · Partecipa · Avvisi · Tessere; il Profilo si apre dall'avatar in alto nella Home;
+- Richieste: nuova segnalazione / proposta / rifiuti e l'elenco delle richieste inviate da questo telefono;
+- Avvisi: allerta meteo e livelli in testa, poi gli avvisi del Comitato;
+- Tessere: VERE. Si attivano con il codice di attivazione rilasciato dal Gestionale 2.9.0 (pagina «Aderenti, Albo e Direttivo»);
+  un codice vale una volta e collega la tessera a un solo telefono; QR verificabile dal Gestionale («Verifica una tessera»);
+  cancellazione dell'adesione / uscita dall'Albo con numero di ricevuta;
+- Partecipa: consultazioni SOLO DIMOSTRATIVE (il voto resta sul telefono e non viene inviato), adesione, Albo, assemblee.
+I moduli inviati arrivano davvero nel Gestionale, come quelli dell'App Cittadino.
+
+Requisito: archivio Apps Script aggiornato al Code.gs 2.9.0 e pubblicato con una nuova versione del deployment.
+Pubblicazione: GitHub Pages, repository SEPARATO (es. «app-cittadino-prototipo»), ramo main, cartella / (root).
+Caricare TUTTI i file di questa cartella.
